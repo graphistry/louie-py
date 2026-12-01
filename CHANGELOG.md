@@ -14,7 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `list_threads`, `get_thread`, `get_thread_by_name` and the upload methods overrides it
   for that call, including the dataframe fetches the call makes. Louie servers before
   0.19.2 honour the header too. `default_org` is keyword-only, after the existing
-  `LouieClient` parameters, so positional calls keep their meaning.
+  `LouieClient` parameters, so positional calls keep their meaning. A thread belongs to
+  one organization: when a `lui(...)` or `client(...)` query acts in a different
+  organization than the current thread, it starts a new thread there. `Thread.org`
+  records a thread's organization.
 - `louie()` accepts `frontend_url`, forwarded to the `Cursor` that controls `lui.url`.
   It was reachable only by constructing a `Cursor` around `louieai._client.LouieClient`,
   so documenting the desktop link override meant publishing a private import. Passing it

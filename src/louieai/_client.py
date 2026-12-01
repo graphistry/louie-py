@@ -41,6 +41,10 @@ class Thread:
     id: str
     name: str | None = None
     folder: str | None = None
+    org: str | None = None
+    """Organization slug the thread was created or fetched in (``None``: the
+    server's active org). Writes to the thread must act in the same org, e.g.
+    ``client.add_cell(thread.id, "...", org=thread.org)``."""
 
 
 class Response:
@@ -452,6 +456,8 @@ class LouieClient:
         self.server_url = server_url.rstrip("/")
         self._default_org = default_org
         self._warned_without_org = False
+        self._current_thread_id: str | None = None
+        self._current_thread_org: str | None = None
         self._timeout = timeout
         self._streaming_timeout = streaming_timeout
         self._client = httpx.Client(timeout=timeout)
@@ -649,15 +655,20 @@ class LouieClient:
         return headers
 
     def _org_header(self) -> str | None:
-        """``X-Graphistry-Org`` for this request: ``org=``, then ``default_org``, then
-        the login's ``org_name``. Without any, warn once that this is deprecated."""
+        """``X-Graphistry-Org`` for this request (see ``_effective_org``). Without
+        an org, warn once that this is deprecated."""
+        org = self._effective_org()
+        if org is None:
+            self._warn_without_org()
+        return org
+
+    def _effective_org(self) -> str | None:
+        """The org slug a request made now acts in: ``org=``, then ``default_org``,
+        then the login's ``org_name``; ``None`` for the server's active org."""
         org = current_request_org() or getattr(self, "_default_org", None)
         if not org and hasattr(self._auth_manager, "_credentials"):
             org = self._auth_manager._credentials.get("org_name")
-        if org:
-            return self._org_header_value(str(org))
-        self._warn_without_org()
-        return None
+        return self._org_header_value(str(org)) if org else None
 
     def _warn_without_org(self) -> None:
         if getattr(self, "_warned_without_org", False):
@@ -947,10 +958,15 @@ class LouieClient:
                 share_mode=share_mode,
                 **add_kwargs,
             )
-            return Thread(id=response.thread_id, name=name, folder=folder)
+            return Thread(
+                id=response.thread_id,
+                name=name,
+                folder=folder,
+                org=self._effective_org(),
+            )
         else:
             # Return placeholder - actual thread created on first add_cell
-            return Thread(id="", name=name, folder=folder)
+            return Thread(id="", name=name, folder=folder, org=self._effective_org())
 
     @uses_request_org
     @auto_retry_auth
@@ -1128,6 +1144,7 @@ class LouieClient:
             include_reasoning=include_reasoning,
         )
 
+    @uses_request_org
     def __call__(
         self,
         prompt: str,
@@ -1146,27 +1163,34 @@ class LouieClient:
         response = client("What's the weather?")
         ```
 
+        Without ``thread_id``, a call continues the thread of the previous call
+        when both act in the same organization, and starts a new thread when they
+        don't: a thread belongs to the organization it was created in.
+
         Args:
             prompt: Natural language query
-            thread_id: Thread ID to use (None creates new thread)
+            thread_id: Thread ID to use (None continues the previous call's thread,
+                or creates one)
             traces: Whether to request server trace events
             agent: Agent to use (default: LouieAgent)
             share_mode: Visibility mode - "Private", "Organization", or "Public"
-            **kwargs: Additional keyword arguments forwarded to `add_cell`
+            **kwargs: Additional keyword arguments forwarded to `add_cell`,
+                e.g. ``org=`` for the organization this call acts in
 
         Returns:
             Response object containing thread_id and all elements
         """
-        # Use empty string for new thread if thread_id is None
-        tid = thread_id if thread_id is not None else ""
+        org = self._effective_org()
+        current = getattr(self, "_current_thread_id", None)
+        same_org = getattr(self, "_current_thread_org", None) == org
 
-        # Store the thread_id for subsequent calls if not provided
-        if not hasattr(self, "_current_thread_id"):
-            self._current_thread_id = None
-
-        # Use stored thread_id if none provided
-        if thread_id is None and self._current_thread_id is not None:
-            tid = self._current_thread_id
+        # Continue the previous call's thread only within its organization
+        if thread_id is not None:
+            tid = thread_id
+        elif current is not None and same_org:
+            tid = current
+        else:
+            tid = ""
 
         # Make the call
         response = self.add_cell(
@@ -1178,9 +1202,10 @@ class LouieClient:
             **kwargs,
         )
 
-        # Store thread_id for next call
+        # Store thread_id (and the org it belongs to) for next call
         if response.thread_id:
             self._current_thread_id = response.thread_id
+            self._current_thread_org = org
 
         return response
 
@@ -1244,6 +1269,7 @@ class LouieClient:
                     id=item.get("id", ""),
                     name=item.get("name"),
                     folder=item.get("folder"),
+                    org=self._effective_org(),
                 )
             )
 
@@ -1266,6 +1292,7 @@ class LouieClient:
             id=data.get("id", ""),
             name=data.get("name"),
             folder=data.get("folder"),
+            org=self._effective_org(),
         )
 
     @uses_request_org
@@ -1285,6 +1312,7 @@ class LouieClient:
             id=data.get("id", ""),
             name=data.get("name"),
             folder=data.get("folder"),
+            org=self._effective_org(),
         )
 
     def _fetch_thread_manifest(self, identifier: str) -> dict[str, Any]:

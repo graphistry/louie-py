@@ -209,12 +209,27 @@ sent as the `X-Graphistry-Org` header. `org=` on a call overrides it for that ca
 from louieai import louie
 
 lui = louie(username="alice", password="<password>", default_org="my-org")
-lui("Summarize today's alerts")                   # in my-org
-lui("Same for the other team", org="other-team")  # in other-team, this query only
+lui("Summarize today's alerts")                    # in my-org
+lui("Summarize today's alerts", org="other-team")  # in other-team, in a new thread
+lui("Which hosts stand out?")                      # in my-org, in a new thread
+```
+
+A thread belongs to the organization it was created in. When a query acts in a
+different organization than `lui`'s current thread, `lui` starts a new thread in
+that organization (`lui.thread_id` changes) instead of writing into the old one.
+To keep a conversation going in each organization, use one cursor per organization:
+
+```python
+team = lui.new()
+team("Summarize today's alerts", org="other-team")
+team("Which hosts stand out?", org="other-team")  # same thread, in other-team
 ```
 
 `LouieClient` methods take the same `org=`, e.g.
 `client.add_cell("", "query", org="other-team")` or `client.list_threads(org="other-team")`.
+Calling the client (`client("query", org="other-team")`) follows the same rule as `lui`.
+A `Thread` records its organization in `thread.org`; to add to it, pass that org:
+`client.add_cell(thread.id, "query", org=thread.org)`.
 
 `default_org` is optional for now. A login with neither `default_org` nor `org_name`
 sends no header: the server then uses the organization it has active for you, which

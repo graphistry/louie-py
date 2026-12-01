@@ -179,10 +179,11 @@ def louie(
         >>> lui("Analyze fraud patterns")  # Shared within organization
         >>> lui("Private analysis", share_mode="Private")  # Override for this query
 
-        >>> # Act in one organization, and in another for one query
+        >>> # Act in one organization, and in another for one query. A thread
+        >>> # belongs to one organization, so that query starts a new thread.
         >>> lui = louie(username="alice", password="<password>", default_org="my-org")
         >>> lui("Summarize today's alerts")
-        >>> lui("Same for the other team", org="other-org")
+        >>> lui("Summarize today's alerts", org="other-org")  # new thread
 
         >>> # Custom timeouts for long-running agentic flows
         >>> lui = louie(

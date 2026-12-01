@@ -271,3 +271,82 @@ def test_get_thread_acts_in_its_org(server: Recorder) -> None:
 def test_get_thread_by_name_acts_in_its_org(server: Recorder) -> None:
     client(default_org="acme").get_thread_by_name("D1", org="globex")
     assert server.orgs() == [("/api/dthread/D1", "globex")]
+
+
+# A thread belongs to one org: an implicit thread is not reused across orgs.
+
+
+def test_lui_starts_a_new_thread_when_the_org_changes(server: Recorder) -> None:
+    lui = Cursor(client=client(default_org="acme"))
+    lui._in_jupyter = lambda: False  # type: ignore[method-assign]
+    lui("q1")
+    lui("q2")
+    lui("q3", org="globex")
+    lui("q4", org="globex")
+    lui("q5")
+    assert server.chats() == [
+        ("acme", None),
+        ("acme", "D1"),
+        ("globex", None),
+        ("globex", "D2"),
+        ("acme", None),
+    ]
+    assert lui.thread_id == "D3"
+
+
+def test_lui_renames_an_auto_named_thread_for_the_new_org(server: Recorder) -> None:
+    lui = Cursor(client=client(default_org="acme"))
+    lui._in_jupyter = lambda: False  # type: ignore[method-assign]
+    lui("first question")
+    lui("second question", org="globex")
+    names = [r.url.params.get("name") for r in server.requests if "chat" in str(r.url)]
+    assert names == ["first question", "second question"]
+
+
+def test_lui_keeps_a_given_thread_name_for_the_new_org(server: Recorder) -> None:
+    lui = Cursor(client=client(default_org="acme"), name="Alerts")
+    lui._in_jupyter = lambda: False  # type: ignore[method-assign]
+    lui("q1")
+    lui("q2", org="globex")
+    names = [r.url.params.get("name") for r in server.requests if "chat" in str(r.url)]
+    assert names == ["Alerts", "Alerts"]
+
+
+def test_lui_compares_orgs_as_slugs(server: Recorder) -> None:
+    lui = Cursor(client=client(default_org="Other Team"))
+    lui._in_jupyter = lambda: False  # type: ignore[method-assign]
+    lui("q1")
+    lui("q2", org="other-team")
+    assert server.chats() == [("other-team", None), ("other-team", "D1")]
+
+
+def test_calling_the_client_starts_a_new_thread_when_the_org_changes(
+    server: Recorder,
+) -> None:
+    lc = client(default_org="acme")
+    lc("q1")
+    lc("q2")
+    lc("q3", org="globex")
+    lc("q4")
+    assert server.chats() == [
+        ("acme", None),
+        ("acme", "D1"),
+        ("globex", None),
+        ("acme", None),
+    ]
+
+
+def test_calling_the_client_with_a_thread_id_uses_it(server: Recorder) -> None:
+    lc = client(default_org="acme")
+    lc("q1")
+    lc("q2", org="globex", thread_id="G7")
+    assert server.chats() == [("acme", None), ("globex", "G7")]
+
+
+def test_threads_record_their_org(server: Recorder) -> None:
+    lc = client(default_org="acme")
+    assert lc.create_thread(initial_prompt="q", org="Globex Inc").org == "globex-inc"
+    assert lc.create_thread().org == "acme"
+    assert lc.get_thread("D1", org="globex").org == "globex"
+    assert lc.get_thread_by_name("D1").org == "acme"
+    assert [t.org for t in lc.list_threads(org="globex")] == ["globex"]
