@@ -193,3 +193,19 @@ def test_the_old_positional_order_still_works(server: Recorder) -> None:
 def test_default_org_is_keyword_only() -> None:
     params = inspect.signature(LouieClient.__init__).parameters
     assert params["default_org"].kind is inspect.Parameter.KEYWORD_ONLY
+
+
+# register(org_name=...) acts in that org, without the no-org warning.
+
+
+def test_register_with_org_name_sends_it_without_a_warning(
+    server: Recorder, no_warnings: list[warnings.WarningMessage]
+) -> None:
+    lc = LouieClient(server_url=SERVER)
+    lc._auth_manager._graphistry_client = MagicMock()
+    lc._auth_manager._graphistry_client.api_token.return_value = "t"
+    lc._auth_manager._graphistry_client.org_name.return_value = None
+    lc.register(api_key="k", org_name="acme")
+    lc.list_threads()
+    assert server.orgs() == [("/api/dthreads", "acme")]
+    assert org_warnings(no_warnings) == []

@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   organization the server has active for you. The client warns once per client
   (`FutureWarning`), and a future release will require an organization.
 
+### Fixed
+- `client.register(..., org_name="my-org")` now sends `X-Graphistry-Org`, as
+  `LouieClient(org_name=...)` does. It sent no org header before, so requests acted in
+  the server's active organization.
+
 ### Documentation
 - Agent guides used names Louie servers reject with `400 Invalid agent` (#52). **Upgrade
   note:** update your code as well: `SplunkAgent` / `SplunkPassthroughAgent` are now `Splunk` /
