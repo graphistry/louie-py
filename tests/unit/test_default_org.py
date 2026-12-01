@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import httpx
+import pandas as pd
 import pytest
 
 import louieai
@@ -19,6 +20,7 @@ from louieai.notebook.cursor import Cursor
 
 SERVER = "https://louie.example.com"
 ORG_HEADER = "X-Graphistry-Org"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 
 
 class Recorder:
@@ -26,19 +28,38 @@ class Recorder:
 
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
+        self.threads = 0
+        self.expired_tokens = 0  # answer this many requests with an expired JWT
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        if self.expired_tokens:
+            self.expired_tokens -= 1
+            return httpx.Response(401, json={"detail": "JWT token has expired"})
         path = request.url.path
-        if path == "/api/chat/":
+        if path in ("/api/chat/", "/api/chat_upload/"):
+            thread = request.url.params.get("dthread_id")
+            if not thread:
+                self.threads += 1
+                thread = f"D{self.threads}"
             lines = [
-                {"dthread_id": "D1"},
+                {"dthread_id": thread},
                 {"payload": {"id": "B1", "type": "DfElement"}},
             ]
             return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines))
         if path == "/api/dthreads":
             return httpx.Response(200, json={"data": [{"id": "D1", "name": "t"}]})
+        if path.startswith("/api/dthread/") and path.count("/") == 3:
+            return httpx.Response(200, json={"id": path.rsplit("/", 1)[1]})
         return httpx.Response(404, json={"detail": "not found"})
+
+    def chats(self) -> list[tuple[str | None, str | None]]:
+        """(org, dthread_id) of every chat request."""
+        return [
+            (r.headers.get(ORG_HEADER), r.url.params.get("dthread_id"))
+            for r in self.requests
+            if r.url.path == "/api/chat/"
+        ]
 
     def orgs(self) -> list[tuple[str, str | None]]:
         return [(r.url.path, r.headers.get(ORG_HEADER)) for r in self.requests]
@@ -209,3 +230,44 @@ def test_register_with_org_name_sends_it_without_a_warning(
     lc.list_threads()
     assert server.orgs() == [("/api/dthreads", "acme")]
     assert org_warnings(no_warnings) == []
+
+
+# org= on every remaining path: each test fails without its decorator or fix.
+
+
+def test_the_auth_retry_keeps_the_org_of_the_call(server: Recorder) -> None:
+    lc = client(default_org="acme")
+    lc._auth_manager.handle_auth_error = lambda _e: True  # type: ignore[method-assign]
+    server.expired_tokens = 1
+    lc.list_threads(org="globex")
+    assert server.orgs() == [("/api/dthreads", "globex"), ("/api/dthreads", "globex")]
+
+
+def test_upload_dataframe_acts_in_its_org(server: Recorder) -> None:
+    client(default_org="acme").upload_dataframe(
+        "q", pd.DataFrame({"a": [1]}), org="globex"
+    )
+    assert {org for _, org in server.orgs()} == {"globex"}
+    assert server.orgs()[0][0] == "/api/chat_upload/"
+
+
+def test_upload_image_acts_in_its_org(server: Recorder) -> None:
+    client(default_org="acme").upload_image("q", PNG, org="globex")
+    assert {org for _, org in server.orgs()} == {"globex"}
+    assert server.orgs()[0][0] == "/api/chat_upload/"
+
+
+def test_upload_binary_acts_in_its_org(server: Recorder) -> None:
+    client(default_org="acme").upload_binary("q", b"%PDF-1.4\n", org="globex")
+    assert {org for _, org in server.orgs()} == {"globex"}
+    assert server.orgs()[0][0] == "/api/chat_upload/"
+
+
+def test_get_thread_acts_in_its_org(server: Recorder) -> None:
+    client(default_org="acme").get_thread("D1", org="globex")
+    assert server.orgs() == [("/api/dthread/D1", "globex")]
+
+
+def test_get_thread_by_name_acts_in_its_org(server: Recorder) -> None:
+    client(default_org="acme").get_thread_by_name("D1", org="globex")
+    assert server.orgs() == [("/api/dthread/D1", "globex")]
