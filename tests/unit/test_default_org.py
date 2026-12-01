@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import warnings
 from collections.abc import Iterator
@@ -172,3 +173,23 @@ def test_the_notebook_cursor_runs_a_query_in_its_org() -> None:
 def test_the_louie_factory_takes_default_org() -> None:
     lui = louieai.louie(server_url=SERVER, token="t", default_org="acme")
     assert lui._client._default_org == "acme"
+
+
+# default_org is keyword-only, after the existing parameters.
+
+
+def test_the_old_positional_order_still_works(server: Recorder) -> None:
+    # server_url, graphistry_client, username, password, api_key,
+    # personal_key_id, personal_key_secret, org_name, then api
+    lc = LouieClient(SERVER, None, None, None, None, None, None, None, 3, token="t")
+    assert lc._default_org is None
+    assert lc._auth_manager._credentials["api"] == 3
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FutureWarning)
+        lc.list_threads()
+    assert server.orgs() == [("/api/dthreads", None)]
+
+
+def test_default_org_is_keyword_only() -> None:
+    params = inspect.signature(LouieClient.__init__).parameters
+    assert params["default_org"].kind is inspect.Parameter.KEYWORD_ONLY

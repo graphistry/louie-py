@@ -357,7 +357,6 @@ class LouieClient:
         personal_key_id: str | None = None,
         personal_key_secret: str | None = None,
         org_name: str | None = None,
-        default_org: str | None = None,
         api: int = 3,
         server: str | None = None,
         anonymous: bool = False,
@@ -367,6 +366,8 @@ class LouieClient:
         streaming_timeout: float = 120.0,  # 2 minutes for streaming chunks
         token: str | None = None,
         graphistry_server: str | None = None,
+        *,
+        default_org: str | None = None,
     ):
         """Initialize the Louie client.
 
