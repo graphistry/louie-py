@@ -234,10 +234,17 @@ Calling the client (`client("query", org="other-team")`) follows the same rule a
 A `Thread` records its organization in `thread.org`; to add to it, pass that org:
 `client.add_cell(thread.id, "query", org=thread.org)`.
 
+`lui` and the client remember one current thread and its organization. If you query
+several organizations at the same time from different Python threads, give each its
+own client (and cursor), so one doesn't pick up a thread from another organization.
+
 `default_org` is optional for now. A login with neither `default_org` nor `org_name`
 sends no header: the server then uses the organization it has active for you, which
-can change when you switch organizations elsewhere. That is deprecated, and the client
-warns once (`FutureWarning`). A future release will require an organization.
+can change when you switch organizations elsewhere. `lui` then can't tell that the
+organization changed, and its next query goes to a thread in the old one, which the
+server rejects. Set an organization to keep a thread going reliably. Logging in without
+one is deprecated, and the client warns (`FutureWarning`). A future release will
+require an organization.
 
 ## Authentication Options Reference
 
