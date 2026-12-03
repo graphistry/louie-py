@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `LouieClient` parameters, so positional calls keep their meaning. A thread belongs to
   one organization: when a `lui(...)` or `client(...)` query acts in a different
   organization than the current thread, it starts a new thread there. `Thread.org`
-  records a thread's organization.
+  records a thread's organization. `default_org` and `org=` take the org slug as
+  given, capitals included (e.g. the site-wide `SITE`); a display name such as
+  `"Acme Corp"` is converted to its slug.
 - `louie()` accepts `frontend_url`, forwarded to the `Cursor` that controls `lui.url`.
   It was reachable only by constructing a `Cursor` around `louieai._client.LouieClient`,
   so documenting the desktop link override meant publishing a private import. Passing it

@@ -350,3 +350,59 @@ def test_threads_record_their_org(server: Recorder) -> None:
     assert lc.get_thread("D1", org="globex").org == "globex"
     assert lc.get_thread_by_name("D1").org == "acme"
     assert [t.org for t in lc.list_threads(org="globex")] == ["globex"]
+
+
+# default_org / org= name a slug: a well-formed one is sent as given (capitals
+# included), a display name is converted. Rows of the review table on #65.
+SLUG_ROWS = [
+    # (org the Graphistry login is in, default_org / org=, header expected)
+    (None, "SITE", "SITE"),
+    ("my-team", "SITE", "SITE"),
+    ("my-team", "Acme_Corp", "Acme_Corp"),
+    ("SITE", "SITE", "SITE"),
+    ("my-team", "acme-corp", "acme-corp"),
+    ("my-team", "Acme Corp", "acme-corp"),
+]
+
+
+def logged_into(active: str | None, **kwargs: object) -> LouieClient:
+    lc = client(**kwargs)
+    graphistry_client = MagicMock()
+    graphistry_client.org_name.return_value = active
+    lc._auth_manager._graphistry_client = graphistry_client
+    return lc
+
+
+@pytest.mark.parametrize(("active", "org", "expected"), SLUG_ROWS)
+def test_default_org_slug_is_sent_as_given(
+    server: Recorder, active: str | None, org: str, expected: str
+) -> None:
+    logged_into(active, default_org=org).list_threads()
+    assert server.orgs() == [("/api/dthreads", expected)]
+
+
+@pytest.mark.parametrize(("active", "org", "expected"), SLUG_ROWS)
+def test_org_on_a_call_slug_is_sent_as_given(
+    server: Recorder, active: str | None, org: str, expected: str
+) -> None:
+    logged_into(active, default_org="my-team").list_threads(org=org)
+    assert server.orgs() == [("/api/dthreads", expected)]
+
+
+def test_a_token_only_client_sends_a_capitalized_default_org(server: Recorder) -> None:
+    client(default_org="SITE").list_threads()
+    assert server.orgs() == [("/api/dthreads", "SITE")]
+
+
+def test_padding_around_an_explicit_slug_is_dropped(server: Recorder) -> None:
+    client(default_org=" SITE\n").list_threads()
+    assert server.orgs() == [("/api/dthreads", "SITE")]
+
+
+def test_capitalized_org_keeps_the_cursor_thread(server: Recorder) -> None:
+    lui = Cursor(client=client(default_org="SITE"))
+    lui._in_jupyter = lambda: False  # type: ignore[method-assign]
+    lui("q1")
+    lui("q2", org="SITE")
+    lui("q3", org="site")
+    assert server.chats() == [("SITE", None), ("SITE", "D1"), ("site", None)]

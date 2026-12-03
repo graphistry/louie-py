@@ -665,10 +665,30 @@ class LouieClient:
     def _effective_org(self) -> str | None:
         """The org slug a request made now acts in: ``org=``, then ``default_org``,
         then the login's ``org_name``; ``None`` for the server's active org."""
-        org = current_request_org() or getattr(self, "_default_org", None)
-        if not org and hasattr(self._auth_manager, "_credentials"):
-            org = self._auth_manager._credentials.get("org_name")
-        return self._org_header_value(str(org)) if org else None
+        explicit = current_request_org() or getattr(self, "_default_org", None)
+        if explicit:
+            return self._explicit_org_header_value(str(explicit))
+        org_name = None
+        if hasattr(self._auth_manager, "_credentials"):
+            org_name = self._auth_manager._credentials.get("org_name")
+        return self._org_header_value(str(org_name)) if org_name else None
+
+    def _explicit_org_header_value(self, org: str) -> str:
+        """Pick the ``X-Graphistry-Org`` value for ``default_org`` or ``org=``.
+
+        These name an org slug directly, and slugs can have capitals: an admin
+        can set one (e.g. ``Acme_Corp``), and every deployment has the site-wide
+        org ``SITE``. The server compares the header with ``==``, so a
+        well-formed slug (``[-\\w]+``, ASCII) is sent as given. Anything else, such
+        as a display name (``"Acme Corp"``), is converted with ``_to_slug``.
+
+        The login's ``org_name`` keeps ``_org_header_value``, which converts
+        unconfirmed values (e.g. a username for a personal org, #55).
+        """
+        value = org.strip()
+        if _HEADER_SAFE_SLUG.fullmatch(value):
+            return value
+        return self._to_slug(value)
 
     def _warn_without_org(self) -> None:
         if getattr(self, "_warned_without_org", False):
