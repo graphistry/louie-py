@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import httpx
 import pandas as pd
+import pyarrow as pa
 import pytest
 
 import louieai
@@ -18,8 +19,18 @@ from louieai._client import LouieClient
 from louieai._org import NO_ORG_DEPRECATION, current_request_org, request_org
 from louieai.notebook.cursor import Cursor
 
+
+def arrow_file(df: pd.DataFrame) -> bytes:
+    sink = pa.BufferOutputStream()
+    table = pa.Table.from_pandas(df)
+    with pa.ipc.new_file(sink, table.schema) as writer:
+        writer.write_table(table)
+    return bytes(sink.getvalue().to_pybytes())
+
+
 SERVER = "https://louie.example.com"
 ORG_HEADER = "X-Graphistry-Org"
+ARROW_TABLE = arrow_file(pd.DataFrame({"a": [1]}))
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
 
 
@@ -47,6 +58,8 @@ class Recorder:
                 {"payload": {"id": "B1", "type": "DfElement"}},
             ]
             return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines))
+        if path.endswith("/df/block/B1/arrow"):
+            return httpx.Response(200, content=ARROW_TABLE)
         if path == "/api/dthreads":
             return httpx.Response(200, json={"data": [{"id": "D1", "name": "t"}]})
         if path.startswith("/api/dthread/") and path.count("/") == 3:
@@ -406,3 +419,22 @@ def test_capitalized_org_keeps_the_cursor_thread(server: Recorder) -> None:
     lui("q2", org="SITE")
     lui("q3", org="site")
     assert server.chats() == [("SITE", None), ("SITE", "D1"), ("site", None)]
+
+
+@pytest.mark.parametrize("call", ["list_threads", "add_cell", "get_thread", "lui"])
+def test_the_no_org_warning_points_at_the_callers_line(
+    server: Recorder, no_warnings: list[warnings.WarningMessage], call: str
+) -> None:
+    lc = client()
+    if call == "list_threads":
+        lc.list_threads()
+    elif call == "add_cell":
+        lc.add_cell("", "q")
+    elif call == "get_thread":
+        lc.get_thread("D1")
+    else:
+        lui = Cursor(client=lc)
+        lui._in_jupyter = lambda: False  # type: ignore[method-assign]
+        lui("q")
+    (warning,) = org_warnings(no_warnings)
+    assert warning.filename == __file__

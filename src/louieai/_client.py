@@ -17,7 +17,12 @@ import pandas as pd
 import pyarrow as pa
 
 from ._http import raise_for_status
-from ._org import NO_ORG_DEPRECATION, current_request_org, uses_request_org
+from ._org import (
+    NO_ORG_DEPRECATION,
+    caller_stacklevel,
+    current_request_org,
+    uses_request_org,
+)
 from ._table_ai import (
     TableAIOverrides,
     collect_table_ai_kwargs,
@@ -697,8 +702,9 @@ class LouieClient:
             return  # an anonymous login has its one organization
         self._warned_without_org = True
         # FutureWarning, not DeprecationWarning: Python shows it by default, also when
-        # it is raised inside the library, as it is here.
-        warnings.warn(NO_ORG_DEPRECATION, FutureWarning, stacklevel=4)
+        # it is raised inside the library. It points at the caller's line, however
+        # deep in louieai the request is made.
+        warnings.warn(NO_ORG_DEPRECATION, FutureWarning, stacklevel=caller_stacklevel())
 
     def _org_header_value(self, org_name: str) -> str:
         """Pick the ``X-Graphistry-Org`` value for ``org_name``.

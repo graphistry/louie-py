@@ -8,6 +8,8 @@ overrides it for that call, including the requests that call makes on its own
 from __future__ import annotations
 
 import functools
+import os
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -23,6 +25,23 @@ NO_ORG_DEPRECATION = (
     "when you log in, e.g. louie(..., default_org='my-org'), or org='<org slug>' on a "
     "call. A future release will require it."
 )
+
+
+_PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__)) + os.sep
+
+
+def caller_stacklevel() -> int:
+    """``stacklevel`` for a ``warnings.warn`` in the calling function that points
+    at the first frame outside louieai: the user's line, whichever path got there.
+    """
+    frame = sys._getframe(1)  # the function that calls warnings.warn
+    level = 1
+    while frame.f_back is not None and frame.f_code.co_filename.startswith(
+        _PACKAGE_DIR
+    ):
+        frame = frame.f_back
+        level += 1
+    return level
 
 
 @contextmanager
