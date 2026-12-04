@@ -205,8 +205,9 @@ print(f"Bob's thread: {bob_response.thread_id}")
 Pass `default_org` when you log in: every request then acts in that organization,
 sent as the `X-Graphistry-Org` header. `org=` on a call overrides it for that call.
 Both take the organization's slug as in Graphistry's `/o/<slug>/` URLs, sent as given
-(capitals included, e.g. `SITE`). A display name such as `"Acme Corp"` is converted to
-its slug (`acme-corp`).
+(capitals included, e.g. `Acme_Corp`). A value that is not a well-formed slug, such as
+the display name `"Acme Corp"`, is converted to one (`acme-corp`); a single word like
+`"Acme"` already is one and is sent unchanged, so prefer the slug.
 
 ```python
 from louieai import louie

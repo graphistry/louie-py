@@ -682,10 +682,10 @@ class LouieClient:
         """Pick the ``X-Graphistry-Org`` value for ``default_org`` or ``org=``.
 
         These name an org slug directly, and slugs can have capitals: an admin
-        can set one (e.g. ``Acme_Corp``), and every deployment has the site-wide
-        org ``SITE``. The server compares the header with ``==``, so a
-        well-formed slug (``[-\\w]+``, ASCII) is sent as given. Anything else, such
-        as a display name (``"Acme Corp"``), is converted with ``_to_slug``.
+        can set one (e.g. ``Acme_Corp``). The server compares the header with
+        ``==``, so a well-formed slug (``[-\\w]+``, ASCII) is sent as given.
+        Anything else, such as a display name (``"Acme Corp"``), is converted
+        with ``_to_slug``.
 
         The login's ``org_name`` keeps ``_org_header_value``, which converts
         unconfirmed values (e.g. a username for a personal org, #55).

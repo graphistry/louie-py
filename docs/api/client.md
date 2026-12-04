@@ -102,7 +102,7 @@ from louieai import louie
 lui = louie(default_org="my-org")
 
 lui("Summarize today's alerts")                   # in my-org
-lui("Summarize today's alerts", org="SITE")       # in SITE, in a new thread
+lui("Summarize today's alerts", org="Acme_Corp")  # in Acme_Corp, in a new thread
 
 client = lui._client
 thread = client.get_thread_by_name("Alert triage", org="other-team")

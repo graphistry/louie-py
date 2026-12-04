@@ -369,10 +369,10 @@ def test_threads_record_their_org(server: Recorder) -> None:
 # included), a display name is converted. Rows of the review table on #65.
 SLUG_ROWS = [
     # (org the Graphistry login is in, default_org / org=, header expected)
-    (None, "SITE", "SITE"),
-    ("my-team", "SITE", "SITE"),
+    (None, "Acme_Corp", "Acme_Corp"),
     ("my-team", "Acme_Corp", "Acme_Corp"),
-    ("SITE", "SITE", "SITE"),
+    ("my-team", "ACME", "ACME"),
+    ("Acme_Corp", "Acme_Corp", "Acme_Corp"),
     ("my-team", "acme-corp", "acme-corp"),
     ("my-team", "Acme Corp", "acme-corp"),
 ]
@@ -403,22 +403,26 @@ def test_org_on_a_call_slug_is_sent_as_given(
 
 
 def test_a_token_only_client_sends_a_capitalized_default_org(server: Recorder) -> None:
-    client(default_org="SITE").list_threads()
-    assert server.orgs() == [("/api/dthreads", "SITE")]
+    client(default_org="Acme_Corp").list_threads()
+    assert server.orgs() == [("/api/dthreads", "Acme_Corp")]
 
 
 def test_padding_around_an_explicit_slug_is_dropped(server: Recorder) -> None:
-    client(default_org=" SITE\n").list_threads()
-    assert server.orgs() == [("/api/dthreads", "SITE")]
+    client(default_org=" Acme_Corp\n").list_threads()
+    assert server.orgs() == [("/api/dthreads", "Acme_Corp")]
 
 
 def test_capitalized_org_keeps_the_cursor_thread(server: Recorder) -> None:
-    lui = Cursor(client=client(default_org="SITE"))
+    lui = Cursor(client=client(default_org="Acme_Corp"))
     lui._in_jupyter = lambda: False  # type: ignore[method-assign]
     lui("q1")
-    lui("q2", org="SITE")
-    lui("q3", org="site")
-    assert server.chats() == [("SITE", None), ("SITE", "D1"), ("site", None)]
+    lui("q2", org="Acme_Corp")
+    lui("q3", org="acme_corp")
+    assert server.chats() == [
+        ("Acme_Corp", None),
+        ("Acme_Corp", "D1"),
+        ("acme_corp", None),
+    ]
 
 
 @pytest.mark.parametrize("call", ["list_threads", "add_cell", "get_thread", "lui"])
