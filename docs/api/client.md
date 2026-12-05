@@ -88,6 +88,32 @@ thread = client.get_thread(thread_id)
 thread = client.get_thread_by_name("Sales Analysis")
 ```
 
+### Organizations
+
+`default_org` at login sets the organization every request acts in (the
+`X-Graphistry-Org` header), and `org=` on a call overrides it for that call. Both take
+the organization slug as given; a display name such as `"Acme Corp"` is converted to its
+slug. `org=` is accepted by `lui(...)`, `client(...)`, `add_cell`, `create_thread`,
+`list_threads`, `get_thread`, `get_thread_by_name`, `upload_dataframe`, `upload_image`
+and `upload_binary`.
+
+```python
+from louieai import louie
+lui = louie(default_org="my-org")
+
+lui("Summarize today's alerts")                   # in my-org
+lui("Summarize today's alerts", org="Acme_Corp")  # in Acme_Corp, in a new thread
+
+client = lui._client
+thread = client.get_thread_by_name("Alert triage", org="other-team")
+print(thread.org)  # "other-team": the organization the thread belongs to
+client.add_cell(thread.id, "Any new findings?", org=thread.org)
+```
+
+A thread belongs to one organization. `lui(...)` and `client(...)` start a new thread
+when a query acts in a different organization than their current thread. See
+[Choosing the Organization](../guides/authentication.md#choosing-the-organization).
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:

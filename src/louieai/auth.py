@@ -169,6 +169,9 @@ class AuthManager:
         if self._token is not None:
             raise RuntimeError("Token auth does not support register().")
         self._graphistry_client.register(**kwargs)
+        if kwargs.get("org_name"):
+            # The org a later request acts in, as for org_name= at construction
+            self._credentials["org_name"] = kwargs["org_name"]
         self._last_auth_time = time.time()
 
     def get_token(self) -> str:

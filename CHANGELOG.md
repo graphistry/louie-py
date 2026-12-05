@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `default_org` at login (`louie(..., default_org="my-org")`, `LouieClient(default_org=...)`,
+  `register(default_org=...)`): every request acts in that organization, sent as the
+  `X-Graphistry-Org` header. `org=` on `lui(...)`, `add_cell`, `create_thread`,
+  `list_threads`, `get_thread`, `get_thread_by_name` and the upload methods overrides it
+  for that call, including the dataframe fetches the call makes. Louie servers before
+  0.19.2 honour the header too. `default_org` is keyword-only, after the existing
+  `LouieClient` parameters, so positional calls keep their meaning. A thread belongs to
+  one organization: when a `lui(...)` or `client(...)` query acts in a different
+  organization than the current thread, it starts a new thread there. `Thread.org`
+  records a thread's organization. `default_org` and `org=` take the org slug as
+  given, capitals included (e.g. `Acme_Corp`). A value that is not a well-formed
+  slug, such as the display name `"Acme Corp"`, is converted to one.
 - `louie()` accepts `frontend_url`, forwarded to the `Cursor` that controls `lui.url`.
   It was reachable only by constructing a `Cursor` around `louieai._client.LouieClient`,
   so documenting the desktop link override meant publishing a private import. Passing it
@@ -19,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   image, or a file object named `.png`, `.jpg`, `.jpeg`, `.gif`, `.bmp` or `.webp`; pass
   anything else, such as a `pathlib.Path` or a nameless `io.BytesIO`, to
   `lui._client.upload_image` directly.
+
+### Deprecated
+- Logging in without `default_org` or `org_name`: requests then act in whichever
+  organization the server has active for you. The client warns once per client
+  (`FutureWarning`), and a future release will require an organization.
 
 ### Documentation
 - Agent guides used names Louie servers reject with `400 Invalid agent` (#52). **Upgrade
@@ -50,6 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Same change in the `LouieClient` and `louie()` docstrings, which feed the API reference.
 
 ### Fixed
+- `client.register(..., org_name="my-org")` now sends `X-Graphistry-Org`, as
+  `LouieClient(org_name=...)` does. It sent no org header before, so requests acted in
+  the server's active organization.
 - Server error details were dropped on chat and upload requests (#52). `lui(..., agent="X")`,
   `add_cell`, and the upload calls raised a bare `400 Bad Request`; the body naming the
   problem (`Invalid agent 'X'`) was already closed, so `e.response.text` raised
