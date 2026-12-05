@@ -8,10 +8,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `default_org` at login (`louie(..., default_org="my-org")`, `LouieClient(default_org=...)`,
+  `register(default_org=...)`): every request acts in that organization, sent as the
+  `X-Graphistry-Org` header. `org=` on `lui(...)`, `add_cell`, `create_thread`,
+  `list_threads`, `get_thread`, `get_thread_by_name` and the upload methods overrides it
+  for that call, including the dataframe fetches the call makes. Louie servers before
+  0.19.2 honour the header too. `default_org` is keyword-only, after the existing
+  `LouieClient` parameters, so positional calls keep their meaning. A thread belongs to
+  one organization: when a `lui(...)` or `client(...)` query acts in a different
+  organization than the current thread, it starts a new thread there. `Thread.org`
+  records a thread's organization. `default_org` and `org=` take the org slug as
+  given, capitals included (e.g. `Acme_Corp`). A value that is not a well-formed
+  slug, such as the display name `"Acme Corp"`, is converted to one.
 - `louie()` accepts `frontend_url`, forwarded to the `Cursor` that controls `lui.url`.
   It was reachable only by constructing a `Cursor` around `louieai._client.LouieClient`,
   so documenting the desktop link override meant publishing a private import. Passing it
   previously raised `TypeError` from `LouieClient`, so nothing that worked before changes.
+
+### Deprecated
+- Logging in without `default_org` or `org_name`: requests then act in whichever
+  organization the server has active for you. The client warns once per client
+  (`FutureWarning`), and a future release will require an organization.
+
+### Fixed
+- `client.register(..., org_name="my-org")` now sends `X-Graphistry-Org`, as
+  `LouieClient(org_name=...)` does. It sent no org header before, so requests acted in
+  the server's active organization.
 
 ### Documentation
 - Agent guides used names Louie servers reject with `400 Invalid agent` (#52). **Upgrade

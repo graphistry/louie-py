@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 
 from louieai._client import LouieClient, Response
+from louieai._org import uses_request_org
 from louieai._tracing import generate_trace_id
 from louieai._types import ShareMode, UserAgent
 
@@ -800,10 +801,14 @@ class Cursor:
         self._client = client
         self._history: deque[Response] = deque(maxlen=100)
         self._current_thread: str | None = None
+        # The org slug the current thread belongs to (None: the server's active
+        # org); a query acting in another org starts a new thread there.
+        self._thread_org: str | None = None
         self._traces: bool = False
         self._include_reasoning: bool = include_reasoning
         self._share_mode: ShareMode = share_mode
         self._name: str | None = name
+        self._auto_name: bool = False
         self._folder: str | None = folder
         self._user_agent: UserAgent = user_agent
         self._frontend_url: str | None = frontend_url
@@ -811,6 +816,7 @@ class Cursor:
         # Session-level trace ID for correlating requests when OTel is not available
         self._trace_id: str = _parent_trace_id or generate_trace_id()
 
+    @uses_request_org
     def __call__(
         self,
         prompt: str | pd.DataFrame,
@@ -819,6 +825,7 @@ class Cursor:
         traces: bool | None = None,
         include_reasoning: bool | None = None,
         share_mode: ShareMode | None = None,
+        org: str | None = None,
         **kwargs: Any,
     ) -> "Cursor":
         """Execute a query with implicit thread management and optional DataFrame.
@@ -837,6 +844,10 @@ class Cursor:
                 - "Private": Only you can see it
                 - "Organization": Visible to your organization
                 - "Public": Publicly accessible
+            org: Organization slug this query acts in; overrides the client's
+                ``default_org``. A thread belongs to one organization, so a query
+                in another organization than the current thread's starts a new
+                thread (``lui.thread_id`` changes).
             **kwargs: Additional arguments for upload_dataframe() when df is provided:
                 - format: "parquet" (default), "csv", "json", "jsonl", or "arrow"
                 - agent: "UploadPassthroughAgent" (default)
@@ -975,6 +986,14 @@ class Cursor:
                 f"Unsupported first argument type: {type(prompt)}. "
                 "Expected string prompt, DataFrame, image, or binary file"
             )
+        # A thread belongs to one org: a query acting in another org starts a
+        # new thread there instead of writing into this one.
+        org = self._client._effective_org()
+        if self._current_thread and org != self._thread_org:
+            self._current_thread = None
+            if self._auto_name:
+                self._name = None
+
         # Get or create thread
         if self._current_thread is None:
             self._current_thread = self._get_or_create_thread()
@@ -982,6 +1001,7 @@ class Cursor:
             # If we have a name and this is the first message, generate a name
             # from prompt
             if self._name is None:
+                self._auto_name = True
                 # Auto-generate name from first message (first 50 chars)
                 self._name = actual_prompt[:50] + (
                     "..." if len(actual_prompt) > 50 else ""
@@ -1103,6 +1123,7 @@ class Cursor:
             # Update thread ID in case it was created
             if not self._current_thread:
                 self._current_thread = response.thread_id
+                self._thread_org = org
 
             # Store in history
             self._history.append(response)

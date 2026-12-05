@@ -7,6 +7,7 @@ import logging
 import re
 import time
 import unicodedata
+import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
@@ -16,6 +17,12 @@ import pandas as pd
 import pyarrow as pa
 
 from ._http import raise_for_status
+from ._org import (
+    NO_ORG_DEPRECATION,
+    caller_stacklevel,
+    current_request_org,
+    uses_request_org,
+)
 from ._table_ai import (
     TableAIOverrides,
     collect_table_ai_kwargs,
@@ -39,6 +46,10 @@ class Thread:
     id: str
     name: str | None = None
     folder: str | None = None
+    org: str | None = None
+    """Organization slug the thread was created or fetched in (``None``: the
+    server's active org). Writes to the thread must act in the same org, e.g.
+    ``client.add_cell(thread.id, "...", org=thread.org)``."""
 
 
 class Response:
@@ -364,6 +375,8 @@ class LouieClient:
         streaming_timeout: float = 120.0,  # 2 minutes for streaming chunks
         token: str | None = None,
         graphistry_server: str | None = None,
+        *,
+        default_org: str | None = None,
     ):
         """Initialize the Louie client.
 
@@ -386,6 +399,11 @@ class LouieClient:
                 ``"johndoe"``. That guess can miss, e.g. a personal slug
                 with a numeric suffix (``"johndoe1"``); the exact slug
                 always works.
+            default_org: Louie organization slug that every request acts in,
+                sent as the ``X-Graphistry-Org`` header. A method's ``org=``
+                overrides it for one call. Optional for now: without it and
+                without ``org_name``, requests act in the organization the
+                server has active for you, which is deprecated.
             api: API version (default: 3)
             anonymous: Use anonymous auth via /auth/anonymous (Louie Desktop only)
             anonymous_timeout: Timeout for /auth/anonymous in seconds
@@ -420,6 +438,10 @@ class LouieClient:
                 graphistry_server="hub.graphistry.com"
             )
 
+            # Act in an organization, and in another one for one call
+            client = LouieClient(username="user", password="pass", default_org="my-org")
+            client.add_cell("", "Summarize alerts", org="other-org")
+
             # Use existing graphistry client
             g = graphistry.nodes(df)
             client = LouieClient(graphistry_client=g)
@@ -437,6 +459,10 @@ class LouieClient:
             )
         """
         self.server_url = server_url.rstrip("/")
+        self._default_org = default_org
+        self._warned_without_org = False
+        self._current_thread_id: str | None = None
+        self._current_thread_org: str | None = None
         self._timeout = timeout
         self._streaming_timeout = streaming_timeout
         self._client = httpx.Client(timeout=timeout)
@@ -537,15 +563,19 @@ class LouieClient:
         """Register authentication credentials (passthrough to graphistry).
 
         Args:
-            **kwargs: Same arguments as graphistry.register()
+            **kwargs: Same arguments as graphistry.register(), plus
+                ``default_org`` (see ``LouieClient``), which stays in Louie.
 
         Returns:
             Self for chaining
 
         Examples:
             client.register(username="user", password="pass")
-            client.register(api_key="key-123")
+            client.register(api_key="key-123", default_org="my-org")
         """
+        default_org = kwargs.pop("default_org", None)
+        if default_org is not None:
+            self._default_org = default_org
         self._auth_manager.register(**kwargs)
         return self
 
@@ -614,13 +644,9 @@ class LouieClient:
         token = self._auth_manager.get_token()
         headers = {"Authorization": f"Bearer {token}"}
 
-        # Add organization header if available
-        if hasattr(
-            self._auth_manager, "_credentials"
-        ) and self._auth_manager._credentials.get("org_name"):
-            org_name = self._auth_manager._credentials["org_name"]
-            if org_name:  # Ensure org_name is not None
-                headers["X-Graphistry-Org"] = self._org_header_value(str(org_name))
+        org_header = self._org_header()
+        if org_header is not None:
+            headers["X-Graphistry-Org"] = org_header
 
         # Add traceparent for distributed tracing
         # Priority: explicit traceparent > OTel context > session trace
@@ -632,6 +658,53 @@ class LouieClient:
                 headers["traceparent"] = tp
 
         return headers
+
+    def _org_header(self) -> str | None:
+        """``X-Graphistry-Org`` for this request (see ``_effective_org``). Without
+        an org, warn once that this is deprecated."""
+        org = self._effective_org()
+        if org is None:
+            self._warn_without_org()
+        return org
+
+    def _effective_org(self) -> str | None:
+        """The org slug a request made now acts in: ``org=``, then ``default_org``,
+        then the login's ``org_name``; ``None`` for the server's active org."""
+        explicit = current_request_org() or getattr(self, "_default_org", None)
+        if explicit:
+            return self._explicit_org_header_value(str(explicit))
+        org_name = None
+        if hasattr(self._auth_manager, "_credentials"):
+            org_name = self._auth_manager._credentials.get("org_name")
+        return self._org_header_value(str(org_name)) if org_name else None
+
+    def _explicit_org_header_value(self, org: str) -> str:
+        """Pick the ``X-Graphistry-Org`` value for ``default_org`` or ``org=``.
+
+        These name an org slug directly, and slugs can have capitals: an admin
+        can set one (e.g. ``Acme_Corp``). The server compares the header with
+        ``==``, so a well-formed slug (``[-\\w]+``, ASCII) is sent as given.
+        Anything else, such as a display name (``"Acme Corp"``), is converted
+        with ``_to_slug``.
+
+        The login's ``org_name`` keeps ``_org_header_value``, which converts
+        unconfirmed values (e.g. a username for a personal org, #55).
+        """
+        value = org.strip()
+        if _HEADER_SAFE_SLUG.fullmatch(value):
+            return value
+        return self._to_slug(value)
+
+    def _warn_without_org(self) -> None:
+        if getattr(self, "_warned_without_org", False):
+            return
+        if getattr(self._auth_manager, "is_anonymous", False) is True:
+            return  # an anonymous login has its one organization
+        self._warned_without_org = True
+        # FutureWarning, not DeprecationWarning: Python shows it by default, also when
+        # it is raised inside the library. It points at the caller's line, however
+        # deep in louieai the request is made.
+        warnings.warn(NO_ORG_DEPRECATION, FutureWarning, stacklevel=caller_stacklevel())
 
     def _org_header_value(self, org_name: str) -> str:
         """Pick the ``X-Graphistry-Org`` value for ``org_name``.
@@ -857,6 +930,7 @@ class LouieClient:
             include_reasoning=include_reasoning,
         )
 
+    @uses_request_org
     def create_thread(
         self,
         name: str | None = None,
@@ -868,6 +942,7 @@ class LouieClient:
         include_reasoning: bool = False,
         share_mode: ShareMode = "Private",
         table_ai_overrides: TableAIOverrides | Mapping[str, Any] | None = None,
+        org: str | None = None,
         **override_kwargs: Any,
     ) -> Thread:
         """Create a new conversation thread.
@@ -882,6 +957,7 @@ class LouieClient:
                 (default: False).
             share_mode: Visibility mode for initial message
             table_ai_overrides: Structured Table AI overrides applied to initial prompt
+            org: Organization slug this call acts in; overrides ``default_org``.
             **override_kwargs: Legacy Table AI override keyword arguments forwarded to
                 `add_cell` (e.g., `table_ai_semantic_mode`). Prefer
                 `table_ai_overrides`.
@@ -908,11 +984,17 @@ class LouieClient:
                 share_mode=share_mode,
                 **add_kwargs,
             )
-            return Thread(id=response.thread_id, name=name, folder=folder)
+            return Thread(
+                id=response.thread_id,
+                name=name,
+                folder=folder,
+                org=self._effective_org(),
+            )
         else:
             # Return placeholder - actual thread created on first add_cell
-            return Thread(id="", name=name, folder=folder)
+            return Thread(id="", name=name, folder=folder, org=self._effective_org())
 
+    @uses_request_org
     @auto_retry_auth
     def add_cell(
         self,
@@ -929,6 +1011,7 @@ class LouieClient:
         table_ai_overrides: TableAIOverrides | Mapping[str, Any] | None = None,
         use_batch: bool | None = None,
         session_trace_id: str | None = None,
+        org: str | None = None,
         **legacy_overrides: Any,
     ) -> Response:
         """Add a cell (query) to a thread and get response.
@@ -949,6 +1032,7 @@ class LouieClient:
                 singleshot when overrides are provided.
             session_trace_id: Optional session trace ID for distributed tracing
                 correlation when OpenTelemetry is not available.
+            org: Organization slug this call acts in; overrides ``default_org``.
             **legacy_overrides: Backwards-compatible Table AI keyword arguments like
                 ``table_ai_semantic_mode``. Prefer `table_ai_overrides`.
 
@@ -1086,6 +1170,7 @@ class LouieClient:
             include_reasoning=include_reasoning,
         )
 
+    @uses_request_org
     def __call__(
         self,
         prompt: str,
@@ -1104,27 +1189,34 @@ class LouieClient:
         response = client("What's the weather?")
         ```
 
+        Without ``thread_id``, a call continues the thread of the previous call
+        when both act in the same organization, and starts a new thread when they
+        don't: a thread belongs to the organization it was created in.
+
         Args:
             prompt: Natural language query
-            thread_id: Thread ID to use (None creates new thread)
+            thread_id: Thread ID to use (None continues the previous call's thread,
+                or creates one)
             traces: Whether to request server trace events
             agent: Agent to use (default: LouieAgent)
             share_mode: Visibility mode - "Private", "Organization", or "Public"
-            **kwargs: Additional keyword arguments forwarded to `add_cell`
+            **kwargs: Additional keyword arguments forwarded to `add_cell`,
+                e.g. ``org=`` for the organization this call acts in
 
         Returns:
             Response object containing thread_id and all elements
         """
-        # Use empty string for new thread if thread_id is None
-        tid = thread_id if thread_id is not None else ""
+        org = self._effective_org()
+        current = getattr(self, "_current_thread_id", None)
+        same_org = getattr(self, "_current_thread_org", None) == org
 
-        # Store the thread_id for subsequent calls if not provided
-        if not hasattr(self, "_current_thread_id"):
-            self._current_thread_id = None
-
-        # Use stored thread_id if none provided
-        if thread_id is None and self._current_thread_id is not None:
-            tid = self._current_thread_id
+        # Continue the previous call's thread only within its organization
+        if thread_id is not None:
+            tid = thread_id
+        elif current is not None and same_org:
+            tid = current
+        else:
+            tid = ""
 
         # Make the call
         response = self.add_cell(
@@ -1136,15 +1228,22 @@ class LouieClient:
             **kwargs,
         )
 
-        # Store thread_id for next call
+        # Store thread_id (and the org it belongs to) for next call
         if response.thread_id:
             self._current_thread_id = response.thread_id
+            self._current_thread_org = org
 
         return response
 
+    @uses_request_org
     @auto_retry_auth
     def list_threads(
-        self, page: int = 1, page_size: int = 20, *, folder: str | None = None
+        self,
+        page: int = 1,
+        page_size: int = 20,
+        *,
+        folder: str | None = None,
+        org: str | None = None,
     ) -> list[Thread]:
         """List available threads.
 
@@ -1152,6 +1251,7 @@ class LouieClient:
             page: Page number (1-based)
             page_size: Number of items per page
             folder: Optional folder path to filter results (client-side)
+            org: Organization slug this call acts in; overrides ``default_org``.
 
         Returns:
             List of Thread objects
@@ -1195,17 +1295,20 @@ class LouieClient:
                     id=item.get("id", ""),
                     name=item.get("name"),
                     folder=item.get("folder"),
+                    org=self._effective_org(),
                 )
             )
 
         return threads
 
+    @uses_request_org
     @auto_retry_auth
-    def get_thread(self, thread_id: str) -> Thread:
+    def get_thread(self, thread_id: str, *, org: str | None = None) -> Thread:
         """Get a specific thread by ID.
 
         Args:
             thread_id: Thread ID to retrieve
+            org: Organization slug this call acts in; overrides ``default_org``.
 
         Returns:
             Thread object
@@ -1215,14 +1318,17 @@ class LouieClient:
             id=data.get("id", ""),
             name=data.get("name"),
             folder=data.get("folder"),
+            org=self._effective_org(),
         )
 
+    @uses_request_org
     @auto_retry_auth
-    def get_thread_by_name(self, name: str) -> Thread:
+    def get_thread_by_name(self, name: str, *, org: str | None = None) -> Thread:
         """Get a thread by name (server resolves exact/fuzzy matches).
 
         Args:
             name: Thread name to retrieve
+            org: Organization slug this call acts in; overrides ``default_org``.
 
         Returns:
             Thread object
@@ -1232,6 +1338,7 @@ class LouieClient:
             id=data.get("id", ""),
             name=data.get("name"),
             folder=data.get("folder"),
+            org=self._effective_org(),
         )
 
     def _fetch_thread_manifest(self, identifier: str) -> dict[str, Any]:
@@ -1249,6 +1356,7 @@ class LouieClient:
             raise RuntimeError("Thread manifest response was not an object.")
         return cast(dict[str, Any], data)
 
+    @uses_request_org
     def upload_dataframe(
         self,
         prompt: str,
@@ -1264,6 +1372,7 @@ class LouieClient:
         folder: str | None = None,
         parsing_options: dict[str, Any] | None = None,
         session_trace_id: str | None = None,
+        org: str | None = None,
     ) -> Response:
         """Upload a DataFrame with a natural language query for AI analysis.
 
@@ -1280,6 +1389,7 @@ class LouieClient:
             parsing_options: Format-specific parsing options
             session_trace_id: Optional session trace ID for distributed tracing
                 correlation when OpenTelemetry is not available.
+            org: Organization slug this call acts in; overrides ``default_org``.
 
         Returns:
             Response object with analysis results
@@ -1305,6 +1415,7 @@ class LouieClient:
             session_trace_id=session_trace_id,
         )
 
+    @uses_request_org
     def upload_image(
         self,
         prompt: str,
@@ -1318,6 +1429,7 @@ class LouieClient:
         name: str | None = None,
         folder: str | None = None,
         session_trace_id: str | None = None,
+        org: str | None = None,
     ) -> Response:
         """Upload an image with a natural language query for analysis.
 
@@ -1332,6 +1444,7 @@ class LouieClient:
             folder: Optional folder path for the thread (server support required)
             session_trace_id: Optional session trace ID for distributed tracing
                 correlation when OpenTelemetry is not available.
+            org: Organization slug this call acts in; overrides ``default_org``.
 
         Returns:
             Response object with analysis results
@@ -1354,6 +1467,7 @@ class LouieClient:
             session_trace_id=session_trace_id,
         )
 
+    @uses_request_org
     def upload_binary(
         self,
         prompt: str,
@@ -1368,6 +1482,7 @@ class LouieClient:
         folder: str | None = None,
         filename: str | None = None,
         session_trace_id: str | None = None,
+        org: str | None = None,
     ) -> Response:
         """Upload a binary file with a natural language query for analysis.
 
@@ -1383,6 +1498,7 @@ class LouieClient:
             filename: Optional filename to use
             session_trace_id: Optional session trace ID for distributed tracing
                 correlation when OpenTelemetry is not available.
+            org: Organization slug this call acts in; overrides ``default_org``.
 
         Returns:
             Response object with analysis results
