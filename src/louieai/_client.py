@@ -839,11 +839,13 @@ class LouieClient:
         keys = sorted(
             elements_by_key,
             key=lambda key: (
-                0,
-                element_positions[key],
-            )
-            if key in element_positions
-            else (1, element_orders[key]),
+                (
+                    0,
+                    element_positions[key],
+                )
+                if key in element_positions
+                else (1, element_orders[key])
+            ),
         )
         result["elements"] = [elements_by_key[key] for key in keys]
         return result
