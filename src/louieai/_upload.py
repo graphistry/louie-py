@@ -727,6 +727,65 @@ class UploadClient:
             session_trace_id=session_trace_id,
         )
 
+    @staticmethod
+    def _sniff_binary(data: bytes) -> tuple[str, str, str] | None:
+        """Return ``(default_stem, extension, mime_type)`` from signature, or None."""
+        if data.startswith(b"%PDF"):
+            return "document", "pdf", "application/pdf"
+        if data.startswith(b"PK\x03\x04"):
+            header = data[:1000]
+            if b"word/" in header:
+                return (
+                    "document",
+                    "docx",
+                    "application/vnd.openxmlformats-officedocument."
+                    "wordprocessingml.document",
+                )
+            if b"xl/" in header:
+                return (
+                    "spreadsheet",
+                    "xlsx",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                )
+            if b"ppt/" in header:
+                return (
+                    "presentation",
+                    "pptx",
+                    "application/vnd.openxmlformats-officedocument."
+                    "presentationml.presentation",
+                )
+            return "archive", "zip", "application/zip"
+        if data.startswith(b"{") or data.startswith(b"["):
+            return "data", "json", "application/json"
+        return None
+
+    def _name_binary(
+        self, data: bytes, given: str | None, derived: str | None
+    ) -> tuple[str, str]:
+        """Pick the multipart filename and content type for binary bytes.
+
+        Mirrors ``_name_image``: a non-empty ``given`` (``filename=``) is sent
+        verbatim; a concrete non-``application/octet-stream`` extension on
+        ``given`` or ``derived`` is trusted without sniffing. Otherwise the byte
+        signature supplies the content type and (when ``given`` is unset) the
+        extension, preserving ``derived``'s stem or falling back to a default
+        name (e.g. ``document.pdf``, ``archive.zip``, ``data.json``). Unrecognized
+        bytes keep their name (``file.bin`` if none) as
+        ``application/octet-stream``.
+        """
+        name = given or derived or ""
+        guessed = mimetypes.guess_type(name)[0] if name else None
+        if guessed and guessed != "application/octet-stream":
+            return name, guessed
+        sniffed = self._sniff_binary(data)
+        if sniffed is None:
+            return name or "file.bin", "application/octet-stream"
+        default_stem, ext, mime_type = sniffed
+        if given:
+            return given, mime_type
+        stem = Path(derived).stem.rstrip(".") if derived else ""
+        return f"{stem or default_stem}.{ext}", mime_type
+
     def _serialize_binary(
         self, file: str | bytes | BinaryIO, filename: str | None = None
     ) -> tuple[bytes, str, str]:
@@ -744,72 +803,15 @@ class UploadClient:
             path = Path(file)
             if not path.exists():
                 raise FileNotFoundError(f"File not found: {path}")
-
-            # Use provided filename or extract from path
-            file_name = filename or path.name
-
-            # Detect MIME type
-            mime_type, _ = mimetypes.guess_type(str(path))
-            if not mime_type:
-                mime_type = "application/octet-stream"
-
             with open(path, "rb") as f:
                 file_data = f.read()
-
+            file_name, mime_type = self._name_binary(file_data, filename, path.name)
             return file_data, file_name, mime_type
 
         # Handle bytes
         elif isinstance(file, bytes):
-            # Use provided filename or default
-            file_name = filename or "file.bin"
-
-            # Try to detect MIME type from filename
-            mime_type = None
-            if file_name:
-                mime_type, _ = mimetypes.guess_type(file_name)
-
-            # Try to detect from content if no MIME type or generic MIME type
-            if not mime_type or mime_type == "application/octet-stream":
-                # Check for common file signatures
-                if file.startswith(b"%PDF"):
-                    mime_type = "application/pdf"
-                    if not filename:
-                        file_name = "document.pdf"
-                elif file.startswith(b"PK\x03\x04"):
-                    # ZIP-based formats (Office docs, etc.)
-                    if b"word/" in file[:1000]:
-                        mime_type = (
-                            "application/vnd.openxmlformats-officedocument."
-                            "wordprocessingml.document"
-                        )
-                        if not filename:
-                            file_name = "document.docx"
-                    elif b"xl/" in file[:1000]:
-                        mime_type = (
-                            "application/vnd.openxmlformats-officedocument."
-                            "spreadsheetml.sheet"
-                        )
-                        if not filename:
-                            file_name = "spreadsheet.xlsx"
-                    elif b"ppt/" in file[:1000]:
-                        mime_type = (
-                            "application/vnd.openxmlformats-officedocument."
-                            "presentationml.presentation"
-                        )
-                        if not filename:
-                            file_name = "presentation.pptx"
-                    else:
-                        mime_type = "application/zip"
-                        if not filename:
-                            file_name = "archive.zip"
-                elif file.startswith(b"{") or file.startswith(b"["):
-                    mime_type = "application/json"
-                    if not filename:
-                        file_name = "data.json"
-                else:
-                    mime_type = "application/octet-stream"
-
-            return file, file_name, mime_type or "application/octet-stream"
+            file_name, mime_type = self._name_binary(file, filename, None)
+            return file, file_name, mime_type
 
         # Handle file-like objects
         elif hasattr(file, "read"):
@@ -817,27 +819,9 @@ class UploadClient:
             if hasattr(file, "seek"):
                 file.seek(0)  # Reset for potential reuse
 
-            # Try to get filename
-            if not filename:
-                file_name = getattr(file, "name", "file.bin")
-                if isinstance(file_name, str):
-                    file_name = os.path.basename(file_name)
-                else:
-                    file_name = "file.bin"
-            else:
-                file_name = filename
-
-            # Detect MIME type
-            mime_type, _ = mimetypes.guess_type(file_name)
-            if not mime_type:
-                # Try to detect from content
-                if file_data.startswith(b"%PDF"):
-                    mime_type = "application/pdf"
-                elif file_data.startswith(b"PK\x03\x04"):
-                    mime_type = "application/zip"
-                else:
-                    mime_type = "application/octet-stream"
-
+            derived = getattr(file, "name", None)
+            derived = os.path.basename(derived) if isinstance(derived, str) else None
+            file_name, mime_type = self._name_binary(file_data, filename, derived)
             return file_data, file_name, mime_type
 
         else:
