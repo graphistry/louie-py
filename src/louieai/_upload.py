@@ -7,6 +7,7 @@ import json
 import logging
 import mimetypes
 import os
+import sys
 import time
 from collections.abc import Mapping
 from pathlib import Path
@@ -628,25 +629,26 @@ class UploadClient:
             name, mime_type = self._name_image(file_data, filename, derived)
             return file_data, name, mime_type
 
-        # Handle PIL Image
+        # Handle PIL Image without importing Pillow unless already loaded
         else:
-            try:
-                from PIL import Image
+            if "PIL.Image" in sys.modules:
+                try:
+                    from PIL import Image
 
-                if isinstance(image, Image.Image):
-                    buffer = io.BytesIO()
-                    # Default to PNG for best quality
-                    format = image.format or "PNG"
-                    if format.upper() == "JPEG":
-                        image.save(buffer, format="JPEG", quality=95)
-                        default, content_type = "image.jpg", "image/jpeg"
-                    else:
-                        image.save(buffer, format="PNG")
-                        default, content_type = "image.png", "image/png"
-                    buffer.seek(0)
-                    return buffer.read(), filename or default, content_type
-            except ImportError:
-                pass
+                    if isinstance(image, Image.Image):
+                        buffer = io.BytesIO()
+                        # Default to PNG for best quality
+                        format = image.format or "PNG"
+                        if format.upper() == "JPEG":
+                            image.save(buffer, format="JPEG", quality=95)
+                            default, content_type = "image.jpg", "image/jpeg"
+                        else:
+                            image.save(buffer, format="PNG")
+                            default, content_type = "image.png", "image/png"
+                        buffer.seek(0)
+                        return buffer.read(), filename or default, content_type
+                except ImportError:
+                    pass
 
             raise TypeError(
                 f"Unsupported image type: {type(image)}. "

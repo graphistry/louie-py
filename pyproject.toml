@@ -29,7 +29,6 @@ dependencies = [
   "graphistry>=0.41.0",
   "httpx>=0.28.0",
   "pandas>=2.0.0,<4",
-  "pillow>=11.3.0",
   "pyarrow>=14.0.0",
 ]
 # Note: graphistry on PyPI is named 'graphistry'. We ensure a minimal version that likely includes Louie support.
@@ -41,7 +40,11 @@ Repository = "https://github.com/graphistry/louie-py"
 Changelog = "https://github.com/graphistry/louie-py/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
+images = [
+  "pillow>=11.3.0",
+]
 dev = [
+  "pillow>=11.3.0",
   "ruff>=0.12.0",
   "mypy>=1.17.0",
   "pyarrow-stubs",

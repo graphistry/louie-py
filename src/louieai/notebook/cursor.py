@@ -2,6 +2,7 @@
 
 import html
 import logging
+import sys
 from collections import deque
 from typing import Any
 
@@ -1498,14 +1499,15 @@ class Cursor:
             ):
                 return True
 
-        # Check for PIL Image
-        try:
-            from PIL import Image
+        # Check for PIL Image without importing Pillow unless already loaded
+        if "PIL.Image" in sys.modules:
+            try:
+                from PIL import Image
 
-            if isinstance(obj, Image.Image):
-                return True
-        except ImportError:
-            pass
+                if isinstance(obj, Image.Image):
+                    return True
+            except ImportError:
+                pass
 
         return False
 
