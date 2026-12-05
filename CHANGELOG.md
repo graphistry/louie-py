@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `pillow` is now an optional dependency (`pip install louieai[images]`) rather than a
+  required runtime dependency. `upload_image` continues to support file paths, raw bytes,
+  and file-like streams without `pillow`, and automatically handles `PIL.Image.Image`
+  objects whenever `pillow` is installed.
+
 ### Fixed
 - `upload_binary` sent nameless file-like streams (such as `io.BytesIO`) as `file.bin` /
   `application/octet-stream` instead of sniffing their content (#62). Streams now share
