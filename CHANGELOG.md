@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `upload_binary` sent nameless file-like streams (such as `io.BytesIO`) as `file.bin` /
+  `application/octet-stream` instead of sniffing their content (#62). Streams now share
+  the same signature sniffing as raw `bytes` (PDF, DOCX, XLSX, PPTX, ZIP, JSON), keeping
+  any derived stem when the extension is missing or `.bin` and sending explicit
+  `filename=` verbatim.
+
 ## [0.10.0] - 2026-12-04
 
 ### Added
