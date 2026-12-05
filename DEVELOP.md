@@ -247,11 +247,11 @@ logging.basicConfig(level=logging.DEBUG)
 
 ## Release Process
 
-1. Update version in `src/louieai/__init__.py`
-2. Update CHANGELOG.md
-3. Create release PR
-4. Tag release: `git tag -s v0.1.0`
-5. Push tag to trigger release workflow
+Version is derived automatically from git tags via `setuptools_scm` (no manual version edits). See [docs/developer/publishing.md](docs/developer/publishing.md) for details:
+
+1. Move `## [Unreleased]` items in `CHANGELOG.md` into `## [X.Y.Z] - YYYY-MM-DD` via a release PR merged to `main`
+2. Publish a GitHub Release with tag `vX.Y.Z` targeting `main`
+3. `.github/workflows/publish.yml` automatically builds, screens archives (`scripts/ci/check_sdist.py`), publishes to TestPyPI, and publishes to PyPI via OIDC trusted publishing
 
 ## CI/CD
 
