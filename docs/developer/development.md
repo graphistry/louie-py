@@ -393,30 +393,22 @@ We use **dual changelog approach** for maximum compatibility:
 ```
 
 ### Creating Releases
-1. **Update CHANGELOG.md**:
-   - Move changes from `[Unreleased]` to new version section
-   - Use format: `## [X.Y.Z] - YYYY-MM-DD`
+1. **Update CHANGELOG.md (via PR)**:
+   - Move changes from `[Unreleased]` to a new `## [X.Y.Z] - YYYY-MM-DD` section
    - Organize by: Added, Changed, Deprecated, Removed, Fixed, Security
+   - Open a `chore: release vX.Y.Z` PR and merge it to `main` once CI is green
 
-2. **Test locally**: `ruff check . && mypy . && pytest`
-
-3. **Commit changes**: `git commit -m "docs: update CHANGELOG for vX.Y.Z"`
-
-4. **Create tag**: `git tag vX.Y.Z`
-
-5. **Push tag**: `git push origin vX.Y.Z`
-
-6. **Create GitHub Release**:
+2. **Create and publish GitHub Release** (creates tag `vX.Y.Z` targeting `main`):
    ```bash
-   # Using GitHub CLI
-   gh release create vX.Y.Z --title "vX.Y.Z" --notes-from-tag
-   
-   # Or manually: copy CHANGELOG.md section to GitHub release notes
+   # Using GitHub CLI (with release notes extracted from CHANGELOG.md)
+   gh release create vX.Y.Z --target main --title "vX.Y.Z" --notes-file release-notes.md
+
+   # Or via GitHub UI: Releases -> Draft a new release -> tag vX.Y.Z on main
    ```
 
-7. **CI**: GitHub Actions automatically builds and publishes to PyPI
+3. **CI**: `.github/workflows/publish.yml` triggers on `release: [published]`, builds sdist/wheel, screens them with `scripts/ci/check_sdist.py` (`detect-secrets`), publishes to TestPyPI, then publishes to PyPI.
 
-8. **Verify**: Check PyPI and test `uv pip install louieai==X.Y.Z`
+4. **Verify**: Check PyPI and test `uv pip install louieai==X.Y.Z`
 
 ### Version Detection
 ```bash
@@ -432,8 +424,8 @@ python -c "from setuptools_scm import get_version; print(get_version())"
 - [ ] Documentation is up to date
 - [ ] CHANGELOG.md includes all changes for this version
 - [ ] Tag follows semantic versioning (vX.Y.Z format)
-- [ ] PyPI credentials are configured in GitHub secrets
+- [ ] OIDC Trusted Publishing is configured for TestPyPI and PyPI (no PyPI secrets needed)
 
 ---
 
-For contribution workflows and community guidelines, see [CONTRIBUTING.md](https://github.com/<owner>/louieai/blob/main/CONTRIBUTING.md).
+For contribution workflows and community guidelines, see [CONTRIBUTING.md](https://github.com/graphistry/louie-py/blob/main/CONTRIBUTING.md).
