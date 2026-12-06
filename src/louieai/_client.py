@@ -10,7 +10,7 @@ import unicodedata
 import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import httpx
 import pandas as pd
@@ -31,6 +31,9 @@ from ._table_ai import (
 from ._tracing import get_traceparent
 from ._types import ShareMode, UserAgent
 from .auth import AuthManager, auto_retry_auth
+
+if TYPE_CHECKING:
+    from ._timelines import TimelinesClient
 
 logger = logging.getLogger(__name__)
 
@@ -466,6 +469,7 @@ class LouieClient:
         self._timeout = timeout
         self._streaming_timeout = streaming_timeout
         self._client = httpx.Client(timeout=timeout)
+        self._timelines_client: TimelinesClient | None = None
 
         if server is not None:
             raise ValueError(
@@ -558,6 +562,15 @@ class LouieClient:
     def auth_manager(self) -> AuthManager:
         """Get the authentication manager."""
         return self._auth_manager
+
+    @property
+    def timelines(self) -> TimelinesClient:
+        """REST methods for incident timelines."""
+        if self._timelines_client is None:
+            from ._timelines import TimelinesClient
+
+            self._timelines_client = TimelinesClient(self)
+        return self._timelines_client
 
     def register(self, **kwargs: Any) -> LouieClient:
         """Register authentication credentials (passthrough to graphistry).

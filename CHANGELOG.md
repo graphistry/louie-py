@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added a typed Incident Timelines REST client for listing, searching, relating,
+  fetching, creating, generating, and deleting timelines. Includes organization
+  overrides and dedicated API and workflow documentation.
+
 ## [0.10.1] - 2026-12-05
 
 ### Changed

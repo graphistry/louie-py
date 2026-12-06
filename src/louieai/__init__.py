@@ -10,6 +10,27 @@ except ImportError:
 
 from ._client import Response, Thread
 from ._table_ai import TableAIOverrides
+from ._timeline_types import (
+    Timeline,
+    TimelineConfidence,
+    TimelineCreateRequest,
+    TimelineEffort,
+    TimelineEnvironment,
+    TimelineEvidence,
+    TimelineGenerateRequest,
+    TimelineGoldBeat,
+    TimelineGoldEntity,
+    TimelineGoldLeaf,
+    TimelineGoldShape,
+    TimelineManifest,
+    TimelineNegativeFinding,
+    TimelineNegativeType,
+    TimelineOutcome,
+    TimelineSearchHit,
+    TimelineSeverity,
+    TimelineShareMode,
+    TimelineStatus,
+)
 from ._types import ShareMode, UserAgent
 from .notebook import Cursor
 
@@ -251,6 +272,25 @@ __all__ = [
     "ShareMode",
     "TableAIOverrides",
     "Thread",
+    "Timeline",
+    "TimelineConfidence",
+    "TimelineCreateRequest",
+    "TimelineEffort",
+    "TimelineEnvironment",
+    "TimelineEvidence",
+    "TimelineGenerateRequest",
+    "TimelineGoldBeat",
+    "TimelineGoldEntity",
+    "TimelineGoldLeaf",
+    "TimelineGoldShape",
+    "TimelineManifest",
+    "TimelineNegativeFinding",
+    "TimelineNegativeType",
+    "TimelineOutcome",
+    "TimelineSearchHit",
+    "TimelineSeverity",
+    "TimelineShareMode",
+    "TimelineStatus",
     "UserAgent",
     "__version__",
     "louie",
