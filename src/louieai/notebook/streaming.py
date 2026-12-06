@@ -478,6 +478,7 @@ def stream_response(client, thread_id: str, prompt: str, **kwargs) -> dict[str, 
     user_agent = kwargs.get("user_agent", "API")
     name = kwargs.get("name")
     folder = kwargs.get("folder")
+    skills = kwargs.get("skills")
     session_trace_id = kwargs.get("session_trace_id")
 
     headers = client._get_headers(session_trace_id=session_trace_id)
@@ -496,6 +497,8 @@ def stream_response(client, thread_id: str, prompt: str, **kwargs) -> dict[str, 
             params["name"] = name
         if folder:
             params["folder"] = folder
+    if skills is not None:
+        params["skills"] = ",".join(skills)
 
     display_handler = StreamingDisplay(
         client=client, include_reasoning=include_reasoning

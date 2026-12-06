@@ -20,6 +20,7 @@ nav:
     - Query Patterns: guides/query-patterns.md
     - Authentication Guide: guides/authentication.md
     - Agent Selection: guides/agent-selection.md
+    - Skills: guides/skills.md
     - Agent Guides:
       - Overview: guides/agents/index.md
       - Database Agents:
@@ -49,6 +50,7 @@ nav:
     - Overview: api/index.md
     - Notebook API: api/notebook.md
     - LouieClient: api/client.md
+    - Skills API: api/skills.md
     - Response Types: api/response-types.md
   - Reference:
     - Agents: reference/agents.md

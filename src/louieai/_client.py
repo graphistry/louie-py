@@ -8,9 +8,9 @@ import re
 import time
 import unicodedata
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import httpx
 import pandas as pd
@@ -33,6 +33,9 @@ from ._types import ShareMode, UserAgent
 from .auth import AuthManager, auto_retry_auth
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from ._skills import SkillsClient
 
 # An org slug the server could hold that is also a valid HTTP header value:
 # the server's slug alphabet ([-\w]) restricted to ASCII.
@@ -466,6 +469,7 @@ class LouieClient:
         self._timeout = timeout
         self._streaming_timeout = streaming_timeout
         self._client = httpx.Client(timeout=timeout)
+        self._skills_client: SkillsClient | None = None
 
         if server is not None:
             raise ValueError(
@@ -558,6 +562,15 @@ class LouieClient:
     def auth_manager(self) -> AuthManager:
         """Get the authentication manager."""
         return self._auth_manager
+
+    @property
+    def skills(self) -> SkillsClient:
+        """REST methods for managing skills and thread activations."""
+        if self._skills_client is None:
+            from ._skills import SkillsClient
+
+            self._skills_client = SkillsClient(self)
+        return self._skills_client
 
     def register(self, **kwargs: Any) -> LouieClient:
         """Register authentication credentials (passthrough to graphistry).
@@ -1011,6 +1024,7 @@ class LouieClient:
         share_mode: ShareMode = "Private",
         user_agent: UserAgent = "API",
         table_ai_overrides: TableAIOverrides | Mapping[str, Any] | None = None,
+        skills: Sequence[str] | None = None,
         use_batch: bool | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
@@ -1030,6 +1044,7 @@ class LouieClient:
             share_mode: Visibility mode - "Private", "Organization", or "Public"
             user_agent: DataThread creation_user_agent — "API" or "Louie"
             table_ai_overrides: Structured overrides via dataclass or mapping.
+            skills: Skill references to select for this request.
             use_batch: Force singleshot (`True`) or streaming (`False`); defaults to
                 singleshot when overrides are provided.
             session_trace_id: Optional session trace ID for distributed tracing
@@ -1072,6 +1087,8 @@ class LouieClient:
             )
         overrides.update(legacy_params)
         params.update(overrides)
+        if skills is not None:
+            params["skills"] = ",".join(skills)
 
         if use_batch or (use_batch is None and bool(overrides)):
             return self._chat_singleshot(params, include_reasoning=include_reasoning)
@@ -1373,6 +1390,7 @@ class LouieClient:
         name: str | None = None,
         folder: str | None = None,
         parsing_options: dict[str, Any] | None = None,
+        skills: Sequence[str] | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
     ) -> Response:
@@ -1389,6 +1407,7 @@ class LouieClient:
             name: Optional thread name
             folder: Optional folder path for the thread (server support required)
             parsing_options: Format-specific parsing options
+            skills: Skill references to select for this upload request.
             session_trace_id: Optional session trace ID for distributed tracing
                 correlation when OpenTelemetry is not available.
             org: Organization slug this call acts in; overrides ``default_org``.
@@ -1402,6 +1421,7 @@ class LouieClient:
         if not hasattr(self, "_upload_client"):
             self._upload_client = UploadClient(self)
 
+        skills_kwargs: dict[str, Any] = {"skills": skills} if skills is not None else {}
         return self._upload_client.upload_dataframe(
             prompt=prompt,
             df=df,
@@ -1415,6 +1435,7 @@ class LouieClient:
             folder=folder,
             parsing_options=parsing_options,
             session_trace_id=session_trace_id,
+            **skills_kwargs,
         )
 
     @uses_request_org
@@ -1430,6 +1451,7 @@ class LouieClient:
         share_mode: str = "Private",
         name: str | None = None,
         folder: str | None = None,
+        skills: Sequence[str] | None = None,
         filename: str | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
@@ -1445,6 +1467,7 @@ class LouieClient:
             share_mode: Visibility setting
             name: Optional thread name
             folder: Optional folder path for the thread (server support required)
+            skills: Skill references to select for this upload request.
             filename: Optional filename to send, as given (empty means
                 unset); include an image extension. Default: the path's or
                 file object's name, with the extension taken from the image's
@@ -1464,6 +1487,7 @@ class LouieClient:
         if not hasattr(self, "_upload_client"):
             self._upload_client = UploadClient(self)
 
+        skills_kwargs: dict[str, Any] = {"skills": skills} if skills is not None else {}
         return self._upload_client.upload_image(
             prompt=prompt,
             image=image,
@@ -1476,6 +1500,7 @@ class LouieClient:
             folder=folder,
             filename=filename,
             session_trace_id=session_trace_id,
+            **skills_kwargs,
         )
 
     @uses_request_org
@@ -1491,6 +1516,7 @@ class LouieClient:
         share_mode: str = "Private",
         name: str | None = None,
         folder: str | None = None,
+        skills: Sequence[str] | None = None,
         filename: str | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
@@ -1506,6 +1532,7 @@ class LouieClient:
             share_mode: Visibility setting
             name: Optional thread name
             folder: Optional folder path for the thread (server support required)
+            skills: Skill references to select for this upload request.
             filename: Optional filename to use
             session_trace_id: Optional session trace ID for distributed tracing
                 correlation when OpenTelemetry is not available.
@@ -1519,6 +1546,7 @@ class LouieClient:
         if not hasattr(self, "_upload_client"):
             self._upload_client = UploadClient(self)
 
+        skills_kwargs: dict[str, Any] = {"skills": skills} if skills is not None else {}
         return self._upload_client.upload_binary(
             prompt=prompt,
             file=file,
@@ -1531,6 +1559,7 @@ class LouieClient:
             folder=folder,
             filename=filename,
             session_trace_id=session_trace_id,
+            **skills_kwargs,
         )
 
     def __enter__(self):
