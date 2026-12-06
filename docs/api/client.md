@@ -131,6 +131,23 @@ keyword-only `org=` override. See
 [Downloading Binary Outputs](../guides/query-patterns.md#downloading-binary-outputs) for
 an example of saving artifacts to disk.
 
+::: louieai._client.LouieClient
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      members:
+        - get_binary_info
+        - download_binary
+
+::: louieai._types
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      members:
+        - BinaryInfo
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:
