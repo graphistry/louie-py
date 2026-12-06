@@ -114,6 +114,26 @@ A thread belongs to one organization. `lui(...)` and `client(...)` start a new t
 when a query acts in a different organization than their current thread. See
 [Choosing the Organization](../guides/authentication.md#choosing-the-organization).
 
+## Chat Request Options
+
+Pass a mapping to `options=` to override chat settings for one request. The server
+validates the option names and values. Supported fields include `model`,
+`reasoning_effort`, `temperature`, `max_tokens`, `tools`, and `tools_exclude`.
+Tool filters are lists of exact tool names enabled on your server:
+
+```python
+client.add_cell(
+    thread.id,
+    "Search these sources for recent updates",
+    options={"tools": ["tool-name"], "model": "model-id"},
+)
+```
+
+Replace the example tool and model names with values available on your server.
+`options=` works on `lui(...)` and `LouieClient.add_cell(...)` for text chat.
+Chat requests send their fields in a JSON body, so long prompts do not expand the
+request URL. Tool options are not available on DataFrame, image, or binary upload calls.
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:

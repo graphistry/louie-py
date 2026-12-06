@@ -914,7 +914,7 @@ class LouieClient:
         response = self._client.post(
             f"{self.server_url}/api/chat_singleshot/",
             headers=headers,
-            params=params,
+            json=params,
             timeout=self._timeout,
         )
         raise_for_status(response)
@@ -1011,6 +1011,7 @@ class LouieClient:
         share_mode: ShareMode = "Private",
         user_agent: UserAgent = "API",
         table_ai_overrides: TableAIOverrides | Mapping[str, Any] | None = None,
+        options: Mapping[str, Any] | None = None,
         use_batch: bool | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
@@ -1030,6 +1031,8 @@ class LouieClient:
             share_mode: Visibility mode - "Private", "Organization", or "Public"
             user_agent: DataThread creation_user_agent — "API" or "Louie"
             table_ai_overrides: Structured overrides via dataclass or mapping.
+            options: Per-request chat options such as ``model``, ``tools``, or
+                ``tools_exclude``. Tool filters should be JSON-compatible lists.
             use_batch: Force singleshot (`True`) or streaming (`False`); defaults to
                 singleshot when overrides are provided.
             session_trace_id: Optional session trace ID for distributed tracing
@@ -1072,6 +1075,8 @@ class LouieClient:
             )
         overrides.update(legacy_params)
         params.update(overrides)
+        if options is not None:
+            params["options"] = dict(options)
 
         if use_batch or (use_batch is None and bool(overrides)):
             return self._chat_singleshot(params, include_reasoning=include_reasoning)
@@ -1091,7 +1096,7 @@ class LouieClient:
 
         with stream_client:
             with stream_client.stream(
-                "POST", f"{self.server_url}/api/chat/", headers=headers, params=params
+                "POST", f"{self.server_url}/api/chat/", headers=headers, json=params
             ) as response:
                 raise_for_status(response)
 

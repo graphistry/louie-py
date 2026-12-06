@@ -62,7 +62,7 @@ def test_add_cell_with_table_ai_overrides(mock_client: LouieClient) -> None:
     request_call = mock_post.call_args
     assert request_call is not None
     url = request_call[0][0]
-    params = request_call[1]["params"]
+    params = request_call[1]["json"]
     assert url.endswith("/api/chat_singleshot/")
     assert params["table_ai_semantic_mode"] == "map"
     assert json.loads(params["table_ai_options"]) == {"max_rows": 5}
@@ -87,7 +87,7 @@ def test_add_cell_with_mapping_overrides(mock_client: LouieClient) -> None:
 
     request_call = mock_post.call_args
     assert request_call is not None
-    params = request_call[1]["params"]
+    params = request_call[1]["json"]
     assert params["table_ai_semantic_mode"] == "reduce"
     assert params["table_ai_output_column"] == "semantic_reduce"
     assert params["table_ai_ask_model"] == "gpt-4.1"
@@ -107,7 +107,7 @@ def test_add_cell_with_legacy_kwargs(mock_client: LouieClient) -> None:
         table_ai_options={"limit": 5},
     )
 
-    params = mock_post.call_args[1]["params"]
+    params = mock_post.call_args[1]["json"]
     assert params["table_ai_semantic_mode"] == "map"
     assert params["table_ai_output_column"] == "semantic_map"
     assert json.loads(params["table_ai_options"]) == {"limit": 5}
