@@ -118,9 +118,9 @@ when a query acts in a different organization than their current thread. See
 
 | Method | Endpoint | Auth / Org | Returns |
 |---|---|---|---|
-| `version()` | `GET /api/version` | Public (no auth or org header; no warning) | `dict[str, Any]` (`version`, `revision`, `built`, `desktop`) |
-| `capabilities(*, org=None)` | `GET /api/capabilities` | Auth + `org=` override; retries expired JWT once | `dict[str, Any]` (`site` and `org` capabilities) |
-| `account(*, org=None)` | `GET /api/account` | Auth + `org=` override; retries expired JWT once | `dict[str, Any]` (caller account, `active_org`, org permissions; strips `jwt_token`) |
+| `version()` | `GET /api/version` | Public (no auth or org header; no warning) | `ServerVersion` (`version: str`, `revision: str`, `built: str`, `desktop: bool`) |
+| `capabilities(*, org=None)` | `GET /api/capabilities` | Auth + `org=` override; retries expired JWT once | `CapabilitiesResponse` (`site`, `org`) |
+| `account(*, org=None)` | `GET /api/account` | Auth + `org=` override; retries expired JWT once | `AccountResponse` (`account`, `active_org`, `orgs_permissions`; strips `jwt_token`) |
 
 See [Discovering Your Organization Slugs and Server Build](../guides/authentication.md#discovering-your-organization-slugs-and-server-build)
 for task-oriented examples.

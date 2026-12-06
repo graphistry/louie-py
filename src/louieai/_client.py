@@ -29,7 +29,13 @@ from ._table_ai import (
     normalize_table_ai_overrides,
 )
 from ._tracing import get_traceparent
-from ._types import ShareMode, UserAgent
+from ._types import (
+    AccountResponse,
+    CapabilitiesResponse,
+    ServerVersion,
+    ShareMode,
+    UserAgent,
+)
 from .auth import AuthManager, auto_retry_auth
 
 logger = logging.getLogger(__name__)
@@ -691,44 +697,47 @@ class LouieClient:
             raise RuntimeError(f"{path} response was not an object.")
         return cast(dict[str, Any], data)
 
-    def version(self) -> dict[str, Any]:
+    def version(self) -> ServerVersion:
         """Return the public server build stamp from ``GET /api/version``.
 
         The endpoint does not require authentication or organization context.
         Its keys include ``version``, ``revision``, ``built``, and ``desktop``.
         """
-        return self._get_json_object("/api/version")
+        return cast(ServerVersion, self._get_json_object("/api/version"))
 
     @uses_request_org
     @auto_retry_auth
-    def capabilities(self, *, org: str | None = None) -> dict[str, Any]:
+    def capabilities(self, *, org: str | None = None) -> CapabilitiesResponse:
         """Return server capabilities visible to the current account.
 
         Args:
             org: Organization slug this call acts in; overrides ``default_org``.
 
         Returns:
-            The JSON object from ``GET /api/capabilities``.
+            ``CapabilitiesResponse`` from ``GET /api/capabilities``.
         """
-        return self._get_json_object("/api/capabilities", headers=self._get_headers())
+        return cast(
+            CapabilitiesResponse,
+            self._get_json_object("/api/capabilities", headers=self._get_headers()),
+        )
 
     @uses_request_org
     @auto_retry_auth
-    def account(self, *, org: str | None = None) -> dict[str, Any]:
+    def account(self, *, org: str | None = None) -> AccountResponse:
         """Return the current account and its accessible organizations.
 
         Args:
             org: Organization slug this call acts in; overrides ``default_org``.
 
         Returns:
-            The JSON object from ``GET /api/account``. The account's JWT is
+            ``AccountResponse`` from ``GET /api/account``. The account's JWT is
             removed if an older or custom server includes it in the response.
         """
         data = self._get_json_object("/api/account", headers=self._get_headers())
         account_info = data.get("account")
         if isinstance(account_info, dict):
             account_info.pop("jwt_token", None)
-        return data
+        return cast(AccountResponse, data)
 
     def _explicit_org_header_value(self, org: str) -> str:
         """Pick the ``X-Graphistry-Org`` value for ``default_org`` or ``org=``.
