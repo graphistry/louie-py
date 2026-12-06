@@ -430,6 +430,29 @@ class ResponseProxy:
         return self._extract_dataframes(self._response)
 
     @property
+    def binary_elements(self) -> list[dict[str, Any]]:
+        """All binary output elements from this response."""
+        return [
+            elem
+            for elem in self._list_property("binary_elements")
+            if isinstance(elem, dict)
+        ]
+
+    def get_binary_info(
+        self, element_id: str, *, org: str | None = None
+    ) -> dict[str, Any]:
+        """Fetch metadata for a binary element in this response."""
+        if self._response is None:
+            raise RuntimeError("No response is available for binary metadata.")
+        return self._response.get_binary_info(element_id, org=org)
+
+    def download_binary(self, element_id: str, *, org: str | None = None) -> bytes:
+        """Download a binary element from this response."""
+        if self._response is None:
+            raise RuntimeError("No response is available for binary download.")
+        return self._response.download_binary(element_id, org=org)
+
+    @property
     def df_id(self) -> str | None:
         """ID of the latest dataframe or None."""
         if not self._response:
@@ -1119,6 +1142,8 @@ class Cursor:
                     elements=result["elements"],
                     stream_messages=result.get("stream_messages", []),
                     include_reasoning=use_reasoning,
+                    client=self._client,
+                    org=org,
                 )
             else:
                 # Non-Jupyter or updating existing display
@@ -1219,6 +1244,27 @@ class Cursor:
     def thread_id(self) -> str | None:
         """Get the current thread ID."""
         return self._current_thread
+
+    @property
+    def binary_elements(self) -> list[dict[str, Any]]:
+        """Binary output elements from the latest response."""
+        return ResponseProxy(self.response).binary_elements
+
+    def get_binary_info(
+        self, element_id: str, *, org: str | None = None
+    ) -> dict[str, Any]:
+        """Fetch metadata for a binary element in the latest response."""
+        response = self.response
+        if response is None:
+            raise RuntimeError("No response is available for binary metadata.")
+        return response.get_binary_info(element_id, org=org)
+
+    def download_binary(self, element_id: str, *, org: str | None = None) -> bytes:
+        """Download a binary element from the latest response."""
+        response = self.response
+        if response is None:
+            raise RuntimeError("No response is available for binary download.")
+        return response.download_binary(element_id, org=org)
 
     @property
     def url(self) -> str | None:

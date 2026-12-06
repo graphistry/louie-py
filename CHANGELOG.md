@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Binary artifact metadata and byte downloads through `LouieClient`, `Response`, and
+  notebook `Cursor`, with organization-scoped authenticated requests.
+
 ## [0.10.1] - 2026-12-05
 
 ### Changed

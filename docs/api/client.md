@@ -114,6 +114,23 @@ A thread belongs to one organization. `lui(...)` and `client(...)` start a new t
 when a query acts in a different organization than their current thread. See
 [Choosing the Organization](../guides/authentication.md#choosing-the-organization).
 
+## Binary Artifacts
+
+Binary outputs can be retrieved by thread and element ID:
+
+```python
+metadata = client.get_binary_info(thread.id, "element-id")
+content = client.download_binary(thread.id, "element-id")
+```
+
+The client also exposes `get_binary_info(thread_id, element_id, *, org=None)` and
+`download_binary(thread_id, element_id, *, org=None)`. The first returns metadata; the
+second returns the raw bytes. Chat `Response` objects expose `binary_elements`,
+`get_binary_info(element_id)`, and `download_binary(element_id)` using their original
+thread and organization. `lui.binary_elements`, `lui.get_binary_info(element_id)`, and
+`lui.download_binary(element_id)` provide the same helpers for the latest response.
+Pass `org=` to a helper to override the client's default organization for that request.
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:
