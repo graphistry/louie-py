@@ -118,18 +118,22 @@ when a query acts in a different organization than their current thread. See
 
 `LouieClient.add_cell(..., options=...)`, `LouieClient.__call__(..., options=...)`,
 and `lui(..., options=...)` accept an optional `ChatOptions` typed dictionary to
-override chat parameters for a single text-chat request:
+override model, reasoning, or tool settings for a single text-chat request:
 
-| Key | Purpose |
-|---|---|
-| `model` | Override the model identifier for this request |
-| `reasoning_effort` | Override reasoning effort level |
-| `temperature` | Override sampling temperature |
-| `max_tokens` | Override maximum output tokens |
-| `tools` | Allowlist of exact tool names enabled on your server |
-| `tools_exclude` | Denylist of exact tool names to exclude for this request |
+| Key | Type & Allowed Values | Purpose |
+|---|---|---|
+| `model` | `str` (model ID configured on your server) | Override the default model for this request |
+| `reasoning_effort` | `"none" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh"` | OpenAI / Fireworks reasoning effort (supported levels depend on model) |
+| `anthropic_effort` | `"low" \| "medium" \| "high" \| "max" \| "xhigh"` | Claude 4.5+ output effort (clamped to model maximum) |
+| `extended_thinking_budget` | `int` (`>= 1024`) | Claude 4+ extended thinking token budget |
+| `service_tier` | `"standard" \| "priority"` | Opt into fast/priority tier on supported providers (`"standard"` default) |
+| `temperature` | `float` (`0.0` to `2.0`) | Sampling temperature |
+| `max_tokens` | `int` (`>= 1`) | Maximum output tokens in LLM summaries |
+| `max_cot_turns` | `int` (`>= 1`) | Maximum chain-of-thought turns per run |
+| `tools` | `Sequence[str]` (`[]` disables all tools; omitted allows all) | Allowlist of exact tool/agent names enabled on your server |
+| `tools_exclude` | `Sequence[str]` | Denylist of exact tool/agent names to exclude for this request |
 
-- **Validation:** Option names and values are validated by the server.
+- **Validation:** Unknown keys or out-of-range values are rejected by the server (`422`).
 - **Transport:** `/api/chat/` sends request fields in a JSON POST body, so long prompts
   do not expand the request URL.
 - **Scope:** Text chat only; passing `options=` with DataFrame, image, or binary upload

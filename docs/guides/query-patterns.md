@@ -58,21 +58,36 @@ lui("Compare this week's sales performance to the same week last year, highlight
 
 ### Per-Request Chat Options
 
-To restrict which tools the agent can invoke or override model parameters for a single
-text query, pass `options=` to `lui(...)` or `client.add_cell(...)`:
+Pass `options=` to `lui(...)` or `client.add_cell(...)` to steer tools, reasoning depth,
+or sampling parameters for a single text query without changing server defaults:
 
 ```python
-# Restrict or exclude specific server tools for one query
+# Deterministic, bounded run using only the graph visualization tool
 lui(
-    "Summarize recent anomalies",
-    options={"tools": ["tool-name"], "model": "model-id"},
+    "Plot the top 50 edges by weight",
+    options={
+        "tools": ["GraphAgent"],
+        "temperature": 0.0,
+        "max_cot_turns": 3,
+    },
+)
+
+# Disable all tools for a pure-LLM summary on the priority tier
+lui(
+    "Summarize the findings above in 3 bullets",
+    options={
+        "tools": [],
+        "service_tier": "priority",
+        "max_tokens": 512,
+    },
 )
 ```
 
-Replace the placeholder tool and model names with values enabled on your server. `options=`
-applies to text chat only (not file uploads). See the
-[Chat Request Options API reference](../api/client.md#chat-request-options) for all
-supported keys.
+- Tool and agent names must match those enabled in your organization (see
+  [Agents Reference](../reference/agents.md)).
+- `options=` applies to text chat only (not file uploads).
+- See the [Chat Request Options API reference](../api/client.md#chat-request-options)
+  for all keys and exact value ranges.
 
 ## Working with Results
 
