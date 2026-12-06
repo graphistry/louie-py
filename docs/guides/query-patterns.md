@@ -70,16 +70,37 @@ for response in lui.history[-5:]:
 
 ### Downloading Binary Outputs
 
-When a response includes binary artifacts (such as generated files or exported images),
-inspect their metadata or download the raw bytes directly from the cursor or client:
+When a notebook cell produces a non-tabular file — such as a generated PNG chart,
+exported PDF report, or ZIP archive — it appears in `lui.binary_elements`. You can
+inspect its filename/content type and save the raw bytes to disk:
 
 ```python
-metadata = lui.get_binary_info("element-id")
-raw_bytes = lui.download_binary("element-id")
+from pathlib import Path
+
+lui("Export the chart as PNG")
+
+for elem in lui.binary_elements:
+    element_id = elem.get("id")
+    if not element_id:
+        continue
+    info = lui.get_binary_info(element_id)
+    raw_bytes = lui.download_binary(element_id)
+    out_name = info.get("filename") or f"{element_id}.bin"
+    Path(out_name).write_bytes(raw_bytes)
+```
+
+Or save a single known element directly as `.png`:
+
+```python
+from pathlib import Path
+
+lui("Generate a summary chart")
+raw_png = lui.download_binary("chart-element-id")
+Path("chart.png").write_bytes(raw_png)
 ```
 
 See the [Binary Artifacts API reference](../api/client.md#binary-artifacts) for
-`LouieClient` and `Response` signatures.
+`BinaryInfo` fields and `LouieClient` / `Response` signatures.
 
 ## DataFrame Analysis Patterns
 

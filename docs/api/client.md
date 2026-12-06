@@ -116,16 +116,20 @@ when a query acts in a different organization than their current thread. See
 
 ## Binary Artifacts
 
+Binary artifacts are non-tabular files stored in a notebook cell — such as generated
+PNG charts, exported PDFs, ZIP archives, or uploaded binary files — returned as
+`BinaryElement` entries in `response.binary_elements` / `lui.binary_elements`.
+
 | Surface | Method / Property | Returns |
 |---|---|---|
 | `LouieClient` | `get_binary_info(thread_id, element_id, *, org=None)` | `BinaryInfo` (`id`, `type`, `filename`, `content_type`, `size`, `has_data`, `has_filepath`) |
-| `LouieClient` | `download_binary(thread_id, element_id, *, org=None)` | Raw `bytes` from `GET /api/chat/{dthread_id}/binary/{element_id}/download` |
-| `Response` / `Cursor` | `binary_elements`, `get_binary_info(element_id, *, org=None)`, `download_binary(element_id, *, org=None)` | Helpers bound to the response's thread and organization |
+| `LouieClient` | `download_binary(thread_id, element_id, *, org=None)` | Raw `bytes` from `GET /api/chat/{thread_id}/binary/{element_id}/download` |
+| `Response` / `Cursor` | `binary_elements`, `get_binary_info(element_id, *, org=None)`, `download_binary(element_id, *, org=None)` | Helpers bound to the response's notebook and organization |
 
 Both client methods send auth and org headers, refresh expired JWTs once, and accept a
 keyword-only `org=` override. See
 [Downloading Binary Outputs](../guides/query-patterns.md#downloading-binary-outputs) for
-examples.
+an example of saving artifacts to disk.
 
 ## Response Handling
 
