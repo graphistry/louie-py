@@ -123,14 +123,13 @@ current caller's account and capabilities:
 client = lui._client
 
 build = client.version()  # public; does not require authentication or an org
-print(build["version"], build["revision"], build["built"], build["desktop"])
+print(build.get("version"), build.get("revision"))
 
 account = client.account()  # authenticated; follows default_org
-orgs = account["account"]["orgs"]
-org_slugs = [org["slug"] for org in orgs if org.get("slug")]
+print(account.get("active_org"))
 
 capabilities = client.capabilities(org="other-team")  # org= overrides default_org
-print(capabilities["org"]["tools"])
+print(capabilities.get("org"))
 ```
 
 `version()` returns the JSON object from `GET /api/version` (`version`, `revision`,
