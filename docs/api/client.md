@@ -116,29 +116,14 @@ when a query acts in a different organization than their current thread. See
 
 ## Server Introspection
 
-`LouieClient` exposes three read endpoints for discovering the server build and the
-current caller's account and capabilities:
+| Method | Endpoint | Auth / Org | Returns |
+|---|---|---|---|
+| `version()` | `GET /api/version` | Public (no auth or org header; no warning) | `dict[str, Any]` (`version`, `revision`, `built`, `desktop`) |
+| `capabilities(*, org=None)` | `GET /api/capabilities` | Auth + `org=` override; retries expired JWT once | `dict[str, Any]` (`site` and `org` capabilities) |
+| `account(*, org=None)` | `GET /api/account` | Auth + `org=` override; retries expired JWT once | `dict[str, Any]` (caller account, `active_org`, org permissions; strips `jwt_token`) |
 
-```python
-client = lui._client
-
-build = client.version()  # public; does not require authentication or an org
-print(build.get("version"), build.get("revision"))
-
-account = client.account()  # authenticated; follows default_org
-print(account.get("active_org"))
-
-capabilities = client.capabilities(org="other-team")  # org= overrides default_org
-print(capabilities.get("org"))
-```
-
-`version()` returns the JSON object from `GET /api/version` (`version`, `revision`,
-`built`, and `desktop`). `capabilities()` returns the caller-visible `site` and `org`
-capabilities from `GET /api/capabilities`. `account()` returns the account, active
-organization, and accessible organization slugs from `GET /api/account`; the client's
-returned `account` object omits `jwt_token`. The latter two methods send the auth and
-organization headers, refresh an expired JWT once when possible, and accept a keyword-only
-`org=` override.
+See [Discovering Your Organization Slugs and Server Build](../guides/authentication.md#discovering-your-organization-slugs-and-server-build)
+for task-oriented examples.
 
 ## Response Handling
 
