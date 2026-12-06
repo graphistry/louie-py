@@ -142,6 +142,25 @@ override model, reasoning, or tool settings for a single text-chat request:
 See [Per-Request Chat Options](../guides/query-patterns.md#per-request-chat-options) for
 usage examples.
 
+::: louieai._client.LouieClient
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      members:
+        - add_cell
+
+::: louieai._types
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      members:
+        - ChatOptions
+        - ReasoningEffort
+        - AnthropicEffort
+        - ServiceTier
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:
