@@ -678,6 +678,58 @@ class LouieClient:
             org_name = self._auth_manager._credentials.get("org_name")
         return self._org_header_value(str(org_name)) if org_name else None
 
+    def _get_json_object(
+        self, path: str, *, headers: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        """GET a JSON object and preserve the server's HTTP error detail."""
+        response = self._client.get(
+            f"{self.server_url}{path}", headers=headers, timeout=self._timeout
+        )
+        raise_for_status(response)
+        data = response.json()
+        if not isinstance(data, dict):
+            raise RuntimeError(f"{path} response was not an object.")
+        return cast(dict[str, Any], data)
+
+    def version(self) -> dict[str, Any]:
+        """Return the public server build stamp from ``GET /api/version``.
+
+        The endpoint does not require authentication or organization context.
+        Its keys include ``version``, ``revision``, ``built``, and ``desktop``.
+        """
+        return self._get_json_object("/api/version")
+
+    @uses_request_org
+    @auto_retry_auth
+    def capabilities(self, *, org: str | None = None) -> dict[str, Any]:
+        """Return server capabilities visible to the current account.
+
+        Args:
+            org: Organization slug this call acts in; overrides ``default_org``.
+
+        Returns:
+            The JSON object from ``GET /api/capabilities``.
+        """
+        return self._get_json_object("/api/capabilities", headers=self._get_headers())
+
+    @uses_request_org
+    @auto_retry_auth
+    def account(self, *, org: str | None = None) -> dict[str, Any]:
+        """Return the current account and its accessible organizations.
+
+        Args:
+            org: Organization slug this call acts in; overrides ``default_org``.
+
+        Returns:
+            The JSON object from ``GET /api/account``. The account's JWT is
+            removed if an older or custom server includes it in the response.
+        """
+        data = self._get_json_object("/api/account", headers=self._get_headers())
+        account_info = data.get("account")
+        if isinstance(account_info, dict):
+            account_info.pop("jwt_token", None)
+        return data
+
     def _explicit_org_header_value(self, org: str) -> str:
         """Pick the ``X-Graphistry-Org`` value for ``default_org`` or ``org=``.
 

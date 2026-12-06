@@ -114,6 +114,33 @@ A thread belongs to one organization. `lui(...)` and `client(...)` start a new t
 when a query acts in a different organization than their current thread. See
 [Choosing the Organization](../guides/authentication.md#choosing-the-organization).
 
+## Server Introspection
+
+`LouieClient` exposes three read endpoints for discovering the server build and the
+current caller's account and capabilities:
+
+```python
+client = lui._client
+
+build = client.version()  # public; does not require authentication or an org
+print(build["version"], build["revision"], build["built"], build["desktop"])
+
+account = client.account()  # authenticated; follows default_org
+orgs = account["account"]["orgs"]
+org_slugs = [org["slug"] for org in orgs if org.get("slug")]
+
+capabilities = client.capabilities(org="other-team")  # org= overrides default_org
+print(capabilities["org"]["tools"])
+```
+
+`version()` returns the JSON object from `GET /api/version` (`version`, `revision`,
+`built`, and `desktop`). `capabilities()` returns the caller-visible `site` and `org`
+capabilities from `GET /api/capabilities`. `account()` returns the account, active
+organization, and accessible organization slugs from `GET /api/account`; the client's
+returned `account` object omits `jwt_token`. The latter two methods send the auth and
+organization headers, refresh an expired JWT once when possible, and accept a keyword-only
+`org=` override.
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:
