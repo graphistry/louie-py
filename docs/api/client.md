@@ -140,6 +140,8 @@ for task-oriented examples.
       heading_level: 3
       show_root_heading: false
       show_category_heading: false
+      show_if_no_docstring: true
+      show_bases: false
       members:
         - ServerVersion
         - CapabilitiesResponse
