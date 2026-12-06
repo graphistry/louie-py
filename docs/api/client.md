@@ -118,7 +118,7 @@ when a query acts in a different organization than their current thread. See
 
 | Surface | Method / Property | Returns |
 |---|---|---|
-| `LouieClient` | `get_binary_info(thread_id, element_id, *, org=None)` | `dict[str, Any]` metadata from `GET /api/chat/{dthread_id}/binary/{element_id}/info` |
+| `LouieClient` | `get_binary_info(thread_id, element_id, *, org=None)` | `BinaryInfo` (`id`, `type`, `filename`, `content_type`, `size`, `has_data`, `has_filepath`) |
 | `LouieClient` | `download_binary(thread_id, element_id, *, org=None)` | Raw `bytes` from `GET /api/chat/{dthread_id}/binary/{element_id}/download` |
 | `Response` / `Cursor` | `binary_elements`, `get_binary_info(element_id, *, org=None)`, `download_binary(element_id, *, org=None)` | Helpers bound to the response's thread and organization |
 

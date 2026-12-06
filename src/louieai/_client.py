@@ -30,7 +30,7 @@ from ._table_ai import (
     normalize_table_ai_overrides,
 )
 from ._tracing import get_traceparent
-from ._types import ShareMode, UserAgent
+from ._types import BinaryInfo, ShareMode, UserAgent
 from .auth import AuthManager, auto_retry_auth
 
 logger = logging.getLogger(__name__)
@@ -354,9 +354,7 @@ class Response:
         """Get binary output elements from the response."""
         return [e for e in self.elements if e.get("type") == "BinaryElement"]
 
-    def get_binary_info(
-        self, element_id: str, *, org: str | None = None
-    ) -> dict[str, Any]:
+    def get_binary_info(self, element_id: str, *, org: str | None = None) -> BinaryInfo:
         """Fetch metadata for one binary element in this response's thread."""
         if self._client is None:
             raise RuntimeError("This response is not bound to a LouieClient.")
@@ -664,7 +662,7 @@ class LouieClient:
         element_id: str,
         *,
         org: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> BinaryInfo:
         """Get metadata for a binary output element.
 
         Args:
@@ -688,7 +686,7 @@ class LouieClient:
         data = response.json()
         if not isinstance(data, dict):
             raise RuntimeError("Binary info response was not an object.")
-        return cast(dict[str, Any], data)
+        return cast(BinaryInfo, data)
 
     @uses_request_org
     @auto_retry_auth

@@ -11,7 +11,7 @@ import pandas as pd
 from louieai._client import LouieClient, Response
 from louieai._org import uses_request_org
 from louieai._tracing import generate_trace_id
-from louieai._types import ShareMode, UserAgent
+from louieai._types import BinaryInfo, ShareMode, UserAgent
 
 from ._html import graph_url
 
@@ -438,9 +438,7 @@ class ResponseProxy:
             if isinstance(elem, dict)
         ]
 
-    def get_binary_info(
-        self, element_id: str, *, org: str | None = None
-    ) -> dict[str, Any]:
+    def get_binary_info(self, element_id: str, *, org: str | None = None) -> BinaryInfo:
         """Fetch metadata for a binary element in this response."""
         if self._response is None:
             raise RuntimeError("No response is available for binary metadata.")
@@ -1250,9 +1248,7 @@ class Cursor:
         """Binary output elements from the latest response."""
         return ResponseProxy(self.response).binary_elements
 
-    def get_binary_info(
-        self, element_id: str, *, org: str | None = None
-    ) -> dict[str, Any]:
+    def get_binary_info(self, element_id: str, *, org: str | None = None) -> BinaryInfo:
         """Fetch metadata for a binary element in the latest response."""
         response = self.response
         if response is None:
