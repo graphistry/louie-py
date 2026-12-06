@@ -1,18 +1,18 @@
-# Working with DataThreads
+# Working with Notebooks
 
-DataThreads are LouieAI's way of maintaining conversational context across multiple queries. Think of them as persistent chat sessions where Louie remembers your previous questions and responses.
+Notebooks are LouieAI's way of maintaining conversational context across multiple queries. Think of them as persistent chat sessions where Louie remembers your previous questions and responses.
 
-## What are DataThreads?
+## What are Notebooks?
 
-A datathread is a conversational session that:
+A notebook is a conversational session that:
 - **Maintains context** across multiple queries
 - **Stores artifacts** like generated DataFrames and visualizations
 - **Remembers previous analysis** for follow-up questions
 - **Can be resumed** later or shared with others
 
-## Creating and Using DataThreads
+## Creating and Using Notebooks
 
-### Simple Thread Creation
+### Simple Notebook Creation
 
 ```python
 import graphistry
@@ -66,7 +66,7 @@ print(f"Auto-created thread: {response.thread_id}")
 followup = client.add_cell(response.thread_id, "Which incidents were critical?")
 ```
 
-## Managing Multiple DataThreads
+## Managing Multiple Notebooks
 
 ### Listing Your Threads
 
@@ -109,7 +109,7 @@ thread = client.get_thread_by_name("Sales Analysis")
 
 ## Working with Artifacts
 
-DataThreads automatically store artifacts (results) from your queries. Here's how to access them:
+Notebooks automatically store artifacts (results) from your queries. Here's how to access them:
 
 ### Text Responses
 

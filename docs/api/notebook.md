@@ -277,7 +277,7 @@ print(f"View this conversation at: {thread_url}")
 lui("Analyze customer churn patterns for Q4")
 if lui.url:
     print(f"Share this analysis: {lui.url}")
-    # Outputs: Share this analysis: https://den.louie.ai/?dthread=abc123...
+    # Outputs: Shareable link to this notebook
 ```
 
 **Note**: The `.url` property returns `None` if no thread is active yet (before making any queries).

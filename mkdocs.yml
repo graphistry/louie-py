@@ -18,6 +18,7 @@ nav:
   - User Guides:
     - Examples: guides/examples.md
     - Query Patterns: guides/query-patterns.md
+    - Notebooks: guides/notebooks.md
     - Authentication Guide: guides/authentication.md
     - Agent Selection: guides/agent-selection.md
     - Agent Guides:
