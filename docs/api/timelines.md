@@ -47,4 +47,6 @@ All types below are exported from `louieai`.
 ::: louieai._timeline_types
     options:
       show_root_heading: false
+      show_if_no_docstring: true
+      show_bases: false
       show_source: false
