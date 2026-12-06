@@ -42,6 +42,19 @@ class Recorder:
         self.threads = 0
         self.expired_tokens = 0  # answer this many requests with an expired JWT
 
+    @staticmethod
+    def _chat_field(request: httpx.Request, key: str) -> str | None:
+        if request.url.path == "/api/chat/" and request.content:
+            try:
+                body = json.loads(request.content.decode("utf-8"))
+                if isinstance(body, dict):
+                    val = body.get(key)
+                    if val:
+                        return str(val)
+            except (UnicodeDecodeError, ValueError):
+                pass
+        return request.url.params.get(key)
+
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         if self.expired_tokens:
@@ -49,7 +62,7 @@ class Recorder:
             return httpx.Response(401, json={"detail": "JWT token has expired"})
         path = request.url.path
         if path in ("/api/chat/", "/api/chat_upload/"):
-            thread = request.url.params.get("dthread_id")
+            thread = self._chat_field(request, "dthread_id")
             if not thread:
                 self.threads += 1
                 thread = f"D{self.threads}"
@@ -69,7 +82,7 @@ class Recorder:
     def chats(self) -> list[tuple[str | None, str | None]]:
         """(org, dthread_id) of every chat request."""
         return [
-            (r.headers.get(ORG_HEADER), r.url.params.get("dthread_id"))
+            (r.headers.get(ORG_HEADER), self._chat_field(r, "dthread_id"))
             for r in self.requests
             if r.url.path == "/api/chat/"
         ]
@@ -312,7 +325,9 @@ def test_lui_renames_an_auto_named_thread_for_the_new_org(server: Recorder) -> N
     lui._in_jupyter = lambda: False  # type: ignore[method-assign]
     lui("first question")
     lui("second question", org="globex")
-    names = [r.url.params.get("name") for r in server.requests if "chat" in str(r.url)]
+    names = [
+        server._chat_field(r, "name") for r in server.requests if "chat" in str(r.url)
+    ]
     assert names == ["first question", "second question"]
 
 
@@ -321,7 +336,9 @@ def test_lui_keeps_a_given_thread_name_for_the_new_org(server: Recorder) -> None
     lui._in_jupyter = lambda: False  # type: ignore[method-assign]
     lui("q1")
     lui("q2", org="globex")
-    names = [r.url.params.get("name") for r in server.requests if "chat" in str(r.url)]
+    names = [
+        server._chat_field(r, "name") for r in server.requests if "chat" in str(r.url)
+    ]
     assert names == ["Alerts", "Alerts"]
 
 

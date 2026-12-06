@@ -56,6 +56,24 @@ lui("If there are more than 100 failed login attempts today, show me the geograp
 lui("Compare this week's sales performance to the same week last year, highlighting significant changes")
 ```
 
+### Per-Request Chat Options
+
+To restrict which tools the agent can invoke or override model parameters for a single
+text query, pass `options=` to `lui(...)` or `client.add_cell(...)`:
+
+```python
+# Restrict or exclude specific server tools for one query
+lui(
+    "Summarize recent anomalies",
+    options={"tools": ["tool-name"], "model": "model-id"},
+)
+```
+
+Replace the placeholder tool and model names with values enabled on your server. `options=`
+applies to text chat only (not file uploads). See the
+[Chat Request Options API reference](../api/client.md#chat-request-options) for all
+supported keys.
+
 ## Working with Results
 
 Access previous results using the cursor history:

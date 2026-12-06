@@ -116,23 +116,27 @@ when a query acts in a different organization than their current thread. See
 
 ## Chat Request Options
 
-Pass a mapping to `options=` to override chat settings for one request. The server
-validates the option names and values. Supported fields include `model`,
-`reasoning_effort`, `temperature`, `max_tokens`, `tools`, and `tools_exclude`.
-Tool filters are lists of exact tool names enabled on your server:
+`LouieClient.add_cell(..., options=...)`, `LouieClient.__call__(..., options=...)`,
+and `lui(..., options=...)` accept an optional `Mapping[str, Any]` to override chat
+parameters for a single text-chat request:
 
-```python
-client.add_cell(
-    thread.id,
-    "Search these sources for recent updates",
-    options={"tools": ["tool-name"], "model": "model-id"},
-)
-```
+| Key | Purpose |
+|---|---|
+| `model` | Override the model identifier for this request |
+| `reasoning_effort` | Override reasoning effort level |
+| `temperature` | Override sampling temperature |
+| `max_tokens` | Override maximum output tokens |
+| `tools` | Allowlist of exact tool names enabled on your server |
+| `tools_exclude` | Denylist of exact tool names to exclude for this request |
 
-Replace the example tool and model names with values available on your server.
-`options=` works on `lui(...)` and `LouieClient.add_cell(...)` for text chat.
-Chat requests send their fields in a JSON body, so long prompts do not expand the
-request URL. Tool options are not available on DataFrame, image, or binary upload calls.
+- **Validation:** Option names and values are validated by the server.
+- **Transport:** `/api/chat/` sends request fields in a JSON POST body, so long prompts
+  do not expand the request URL.
+- **Scope:** Text chat only; passing `options=` with DataFrame, image, or binary upload
+  inputs raises `ValueError`.
+
+See [Per-Request Chat Options](../guides/query-patterns.md#per-request-chat-options) for
+usage examples.
 
 ## Response Handling
 
