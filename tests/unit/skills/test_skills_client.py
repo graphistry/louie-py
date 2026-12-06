@@ -8,7 +8,10 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
+import louieai
 from louieai._client import LouieClient, Response
+from louieai._skill_types import Skill, SkillImportManifestEntry, SkillImportPlan
+from louieai._skills import SkillsClient
 from louieai.notebook.cursor import Cursor
 
 
@@ -125,6 +128,18 @@ def test_import_plan_and_multipart_import(recorder) -> None:
     assert 'name="paths"' in body
     assert '["docs/notes.txt"]' in body
     assert 'name="dry_run"' in body and "true" in body
+
+
+def test_public_skill_wire_types_are_exported_and_used_by_api() -> None:
+    assert louieai.Skill is Skill
+    assert louieai.SkillImportManifestEntry is SkillImportManifestEntry
+    assert louieai.SkillImportPlan is SkillImportPlan
+    assert "LouieClient" not in louieai.__all__
+    assert SkillsClient.list.__annotations__["return"] == "builtins.list[Skill]"
+    assert (
+        SkillsClient.plan_import.__annotations__["manifest"]
+        == "Sequence[SkillImportManifestEntry]"
+    )
 
 
 def test_skill_methods_raise_for_http_errors(recorder) -> None:
