@@ -68,6 +68,19 @@ for response in lui.history[-5:]:
     print(response.text)
 ```
 
+### Downloading Binary Outputs
+
+When a response includes binary artifacts (such as generated files or exported images),
+inspect their metadata or download the raw bytes directly from the cursor or client:
+
+```python
+metadata = lui.get_binary_info("element-id")
+raw_bytes = lui.download_binary("element-id")
+```
+
+See the [Binary Artifacts API reference](../api/client.md#binary-artifacts) for
+`LouieClient` and `Response` signatures.
+
 ## DataFrame Analysis Patterns
 
 ### Uploading Your Data
