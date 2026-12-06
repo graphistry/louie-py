@@ -117,8 +117,8 @@ when a query acts in a different organization than their current thread. See
 ## Chat Request Options
 
 `LouieClient.add_cell(..., options=...)`, `LouieClient.__call__(..., options=...)`,
-and `lui(..., options=...)` accept an optional `Mapping[str, Any]` to override chat
-parameters for a single text-chat request:
+and `lui(..., options=...)` accept an optional `ChatOptions` typed dictionary to
+override chat parameters for a single text-chat request:
 
 | Key | Purpose |
 |---|---|

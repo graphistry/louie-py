@@ -29,7 +29,7 @@ from ._table_ai import (
     normalize_table_ai_overrides,
 )
 from ._tracing import get_traceparent
-from ._types import ShareMode, UserAgent
+from ._types import ChatOptions, ShareMode, UserAgent
 from .auth import AuthManager, auto_retry_auth
 
 logger = logging.getLogger(__name__)
@@ -1011,7 +1011,7 @@ class LouieClient:
         share_mode: ShareMode = "Private",
         user_agent: UserAgent = "API",
         table_ai_overrides: TableAIOverrides | Mapping[str, Any] | None = None,
-        options: Mapping[str, Any] | None = None,
+        options: ChatOptions | None = None,
         use_batch: bool | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,

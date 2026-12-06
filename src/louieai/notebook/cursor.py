@@ -4,7 +4,6 @@ import html
 import logging
 import sys
 from collections import deque
-from collections.abc import Mapping
 from typing import Any
 
 import pandas as pd
@@ -12,7 +11,7 @@ import pandas as pd
 from louieai._client import LouieClient, Response
 from louieai._org import uses_request_org
 from louieai._tracing import generate_trace_id
-from louieai._types import ShareMode, UserAgent
+from louieai._types import ChatOptions, ShareMode, UserAgent
 
 from ._html import graph_url
 
@@ -828,7 +827,7 @@ class Cursor:
         include_reasoning: bool | None = None,
         share_mode: ShareMode | None = None,
         org: str | None = None,
-        options: Mapping[str, Any] | None = None,
+        options: ChatOptions | None = None,
         **kwargs: Any,
     ) -> "Cursor":
         """Execute a query with implicit thread management and optional DataFrame.
