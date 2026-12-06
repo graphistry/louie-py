@@ -15,11 +15,17 @@ A notebook is a conversational session that:
 ### Simple Notebook Creation
 
 ```python
+import os
 import graphistry
 import louieai as lui
 
 # Set up authentication
-graphistry.register(api=3, server="hub.graphistry.com", username="your_user", password="your_pass")
+graphistry.register(
+    api=3,
+    server="hub.graphistry.com",
+    username=os.environ.get("GRAPHISTRY_USERNAME", ""),
+    password=os.environ.get("GRAPHISTRY_PASSWORD", ""),
+)
 client = lui.LouieClient(server_url="https://den.louie.ai")
 
 # Create a new thread with an initial query
