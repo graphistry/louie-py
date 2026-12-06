@@ -1,60 +1,102 @@
 # Work with Skills
 
-Use skills to add reusable instructions to a conversation or to manage files
-that belong to a skill. For method signatures and endpoint behavior, see the
+A **skill** is a reusable folder of instructions and supporting resources — typically a
+`SKILL.md` guide alongside companion files such as lookup CSVs, JSON configs, or
+scripts. For generated method signatures and entity schemas, see the
 [Skills API reference](../api/skills.md).
 
-## Select skills for a request
-
-Pass skill references on each call. This works with text requests and uploads.
-
-```python
-from louieai import louie
-
-lui = louie(default_org="my-org")
-lui("Review the data using the selected guidance", skills=["research-guide"])
-```
-
-The same keyword is available on `LouieClient.add_cell`,
-`upload_dataframe`, `upload_image`, and `upload_binary`.
-
-## Create and edit a skill
+## List available skills
 
 ```python
 from louieai import louie
 
 client = louie(default_org="my-org")._client
-skill = client.skills.create("Research guide", description="Reusable review steps")
-skill_id = skill.get("id")
-client.skills.put_file(skill_id, "SKILL.md", b"# Research guide\n\nCheck the source data.")
+for skill in client.skills.list():
+    print(skill.get("id"), skill.get("name"), skill.get("folder"))
 ```
 
-Use `client.skills.list_files(skill_id)` to inspect the files, `get_file` to
-read one, `rename_file` to move it, and `delete_file` to remove it. Deleting a
-skill also deletes its files.
+## Select skills per call (functional, recommended)
 
-## Activate a skill on a thread
+Following the cursor's stateless style, pass `skills=[...]` on each call to apply
+skills without mutating server-side notebook state:
+
+```python
+from louieai import louie
+
+lui = louie(default_org="my-org")
+lui("Review the alerts using the triage checklist", skills=["triage-guide"])
+```
+
+The same `skills=` keyword works on `LouieClient.add_cell`, `upload_dataframe`,
+`upload_image`, and `upload_binary`.
+
+### Persistent notebook activation (stateful)
+
+If you want a skill pinned (or explicitly hidden with `state="excluded"`) for every
+subsequent turn in a notebook without repeating `skills=`:
 
 ```python
 client.skills.activate(thread_id, skill_id)
+# Later, return the skill to default behavior:
+client.skills.deactivate(thread_id, skill_id)
 ```
 
-An activation persists for the thread. Pass `state="excluded"` to hide a skill
-from the agent on that thread, or call `deactivate` to return it to its regular
-state.
+## Inspect and edit skill folder resources
 
-## Preview and import files
-
-For files in memory, provide `(filename, bytes)` pairs:
+Because a skill is a folder of files (`SKILL.md` plus data or reference assets), you
+can list its files, upload new resources, or download a resource (for example, a
+bundled `data.csv`) directly into a pandas DataFrame:
 
 ```python
+import io
+import pandas as pd
+from louieai import louie
+
+client = louie(default_org="my-org")._client
+skill = client.skills.create("Triage guide", description="Alert triage checklist")
+skill_id = skill.get("id")
+
+client.skills.put_file(skill_id, "SKILL.md", b"# Triage guide\n\nCheck thresholds in data.csv.")
+client.skills.put_file(skill_id, "data.csv", b"service,threshold\nauth,0.95\nbilling,0.99\n")
+
+# List all files in the skill folder
+files = client.skills.list_files(skill_id)
+print([f.get("path") for f in files])
+
+# Download a CSV resource from the skill into a DataFrame
+raw_csv = client.skills.get_file(skill_id, "data.csv")
+df = pd.read_csv(io.BytesIO(raw_csv))
+```
+
+Use `rename_file` to move a resource inside the folder and `delete_file` to remove one.
+Deleting a skill (`client.skills.delete(skill_id)`) removes the skill and all of its files.
+
+## Preview and import skill folders
+
+When importing a local folder of skills (each subfolder with its own `SKILL.md` and
+resources), you can preview what the server will create or overwrite before committing:
+
+```python
+# 1. Dry-run preview from in-memory (filename, bytes) pairs
 preview = client.skills.import_files(
-    [("SKILL.md", b"# Research guide\n"), ("notes.md", b"Reference notes")],
+    [
+        ("triage-guide/SKILL.md", b"# Triage guide\n"),
+        ("triage-guide/data.csv", b"service,threshold\nauth,0.95\n"),
+    ],
     dry_run=True,
+)
+print(preview.get("plan_digest"), preview.get("skills"))
+
+# 2. Or plan first using only relative paths and byte sizes (no upload yet)
+plan = client.skills.plan_import(
+    [
+        {"path": "triage-guide/SKILL.md", "size": 16},
+        {"path": "triage-guide/data.csv", "size": 31},
+    ]
 )
 ```
 
-For a folder picker that can enumerate files before upload, call `plan_import`
-with each relative path and its size. After reviewing the plan, submit the files
-with its digest and selected roots. The
-[API reference](../api/skills.md) documents the parameters.
+After inspecting the returned `SkillImportPlan`, pass `plan_digest` (and optionally
+`selected_roots` / `names`) to `client.skills.import_files(...)` with `dry_run=False`
+to commit the reviewed import. See the [Skills API reference](../api/skills.md) for
+exact parameter and schema types.
