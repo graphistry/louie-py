@@ -125,6 +125,28 @@ when a query acts in a different organization than their current thread. See
 See [Discovering Your Organization Slugs and Server Build](../guides/authentication.md#discovering-your-organization-slugs-and-server-build)
 for task-oriented examples.
 
+::: louieai._client.LouieClient
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      members:
+        - version
+        - capabilities
+        - account
+
+::: louieai._types
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      members:
+        - ServerVersion
+        - CapabilitiesResponse
+        - AccountOrg
+        - AccountDetails
+        - AccountResponse
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:
