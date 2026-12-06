@@ -116,20 +116,16 @@ when a query acts in a different organization than their current thread. See
 
 ## Binary Artifacts
 
-Binary outputs can be retrieved by thread and element ID:
+| Surface | Method / Property | Returns |
+|---|---|---|
+| `LouieClient` | `get_binary_info(thread_id, element_id, *, org=None)` | `dict[str, Any]` metadata from `GET /api/chat/{dthread_id}/binary/{element_id}/info` |
+| `LouieClient` | `download_binary(thread_id, element_id, *, org=None)` | Raw `bytes` from `GET /api/chat/{dthread_id}/binary/{element_id}/download` |
+| `Response` / `Cursor` | `binary_elements`, `get_binary_info(element_id, *, org=None)`, `download_binary(element_id, *, org=None)` | Helpers bound to the response's thread and organization |
 
-```python
-metadata = client.get_binary_info(thread.id, "element-id")
-content = client.download_binary(thread.id, "element-id")
-```
-
-The client also exposes `get_binary_info(thread_id, element_id, *, org=None)` and
-`download_binary(thread_id, element_id, *, org=None)`. The first returns metadata; the
-second returns the raw bytes. Chat `Response` objects expose `binary_elements`,
-`get_binary_info(element_id)`, and `download_binary(element_id)` using their original
-thread and organization. `lui.binary_elements`, `lui.get_binary_info(element_id)`, and
-`lui.download_binary(element_id)` provide the same helpers for the latest response.
-Pass `org=` to a helper to override the client's default organization for that request.
+Both client methods send auth and org headers, refresh expired JWTs once, and accept a
+keyword-only `org=` override. See
+[Downloading Binary Outputs](../guides/query-patterns.md#downloading-binary-outputs) for
+examples.
 
 ## Response Handling
 
