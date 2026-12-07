@@ -142,13 +142,11 @@ override model, reasoning, or tool settings for a single text-chat request:
 See [Per-Request Chat Options](../guides/query-patterns.md#per-request-chat-options) for
 usage examples.
 
-::: louieai._client.LouieClient
+::: louieai._client.LouieClient.add_cell
     options:
       heading_level: 3
-      show_root_heading: false
-      show_category_heading: false
-      members:
-        - add_cell
+      show_root_heading: true
+      show_source: false
 
 ::: louieai._types
     options:
