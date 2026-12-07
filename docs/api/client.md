@@ -125,15 +125,23 @@ when a query acts in a different organization than their current thread. See
 See [Discovering Your Organization Slugs and Server Build](../guides/authentication.md#discovering-your-organization-slugs-and-server-build)
 for task-oriented examples.
 
-::: louieai._client.LouieClient
+::: louieai._client.LouieClient.version
     options:
       heading_level: 3
-      show_root_heading: false
-      show_category_heading: false
-      members:
-        - version
-        - capabilities
-        - account
+      show_root_heading: true
+      show_source: false
+
+::: louieai._client.LouieClient.capabilities
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._client.LouieClient.account
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
 
 ::: louieai._types
     options:

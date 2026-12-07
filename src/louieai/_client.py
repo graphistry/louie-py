@@ -419,6 +419,7 @@ class LouieClient:
             graphistry_server: Graphistry server URL for direct authentication
 
         Examples:
+            ```python
             # Use existing graphistry authentication
             client = LouieClient()
 
@@ -426,14 +427,14 @@ class LouieClient:
             client = LouieClient(
                 username="user",
                 password="pass",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Use personal key authentication (recommended for service accounts)
             client = LouieClient(
                 personal_key_id="<your-personal-key-id>",
                 personal_key_secret="<your-personal-key-secret>",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Specify organization
@@ -441,7 +442,7 @@ class LouieClient:
                 username="user",
                 password="pass",
                 org_name="my-org",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Act in an organization, and in another one for one call
@@ -455,14 +456,15 @@ class LouieClient:
             # Anonymous auth for Louie Desktop (if enabled)
             client = LouieClient(
                 server_url="http://127.0.0.1:10013",
-                anonymous=True
+                anonymous=True,
             )
 
             # Direct bearer token (no refresh)
             client = LouieClient(
                 server_url="https://den.louie.ai",
-                token="<token>"
+                token="<token>",
             )
+            ```
         """
         self.server_url = server_url.rstrip("/")
         self._default_org = default_org
@@ -576,8 +578,10 @@ class LouieClient:
             Self for chaining
 
         Examples:
+            ```python
             client.register(username="user", password="pass")
             client.register(api_key="key-123", default_org="my-org")
+            ```
         """
         default_org = kwargs.pop("default_org", None)
         if default_org is not None:
