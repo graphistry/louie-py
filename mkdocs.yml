@@ -95,3 +95,8 @@ plugins:
             show_object_full_path: false
             show_category_heading: true
             members_order: source
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
