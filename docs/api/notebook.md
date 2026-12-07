@@ -51,7 +51,7 @@ lui("Your query here")
 
 ## The `lui` Object
 
-The `lui` object is a singleton that manages your LouieAI session with implicit thread management.
+The `lui` object is a singleton that manages your Louie.ai session with implicit thread management.
 
 ### Making Queries
 

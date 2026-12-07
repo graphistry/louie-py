@@ -1,6 +1,6 @@
 # Working with Notebooks
 
-Notebooks are LouieAI's way of maintaining conversational context across multiple queries. Think of them as persistent chat sessions where Louie remembers your previous questions and responses.
+Notebooks are Louie.ai's way of maintaining conversational context across multiple queries. Think of them as persistent chat sessions where Louie remembers your previous questions and responses.
 
 ## What are Notebooks?
 
@@ -61,7 +61,7 @@ response = client.add_cell(thread.id, "Load customer data from last quarter")
 
 ### One-Shot Queries (Auto-Thread Creation)
 
-For quick queries, LouieAI can automatically create threads:
+For quick queries, Louie can automatically create threads:
 
 ```python
 # Pass empty string as thread_id to auto-create

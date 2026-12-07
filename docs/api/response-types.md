@@ -1,10 +1,10 @@
 # Response Types Reference
 
-LouieAI returns different types of elements based on your queries. This guide explains the actual response structure and how to handle different element types.
+Louie.ai returns different types of elements based on your queries. This guide explains the actual response structure and how to handle different element types.
 
 ## Overview
 
-The beauty of LouieAI's API is that you ask in natural language and get appropriate response types. The notebook API (`lui`) provides the easiest way to access responses, while the traditional client API gives you raw access to response elements.
+The beauty of Louie's API is that you ask in natural language and get appropriate response types. The notebook API (`lui`) provides the easiest way to access responses, while the traditional client API gives you raw access to response elements.
 
 ## Response Structure
 
