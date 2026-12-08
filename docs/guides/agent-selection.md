@@ -1,6 +1,6 @@
 # Agent Selection Guide
 
-LouieAI automatically selects the appropriate agents based on your query, but understanding the available agents helps you craft more effective queries.
+Louie.ai automatically selects the appropriate agents based on your query, but understanding the available agents helps you craft more effective queries.
 
 ## Agent Categories
 
@@ -29,7 +29,7 @@ For specialized data operations:
 
 ## Automatic Selection
 
-LouieAI uses several factors to select agents:
+Louie uses several factors to select agents:
 
 1. **Query Keywords**: Specific terms trigger relevant agents
    - "graph" or "network" → Graph agent

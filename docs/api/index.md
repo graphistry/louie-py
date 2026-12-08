@@ -1,10 +1,10 @@
 # API Reference
 
-This section contains the complete API reference for the LouieAI Python client library.
+This section contains the complete API reference for the Louie.ai Python client library.
 
 ## Overview
 
-LouieAI provides flexible APIs for interacting with the Louie.ai service:
+Louie provides flexible APIs for interacting with the Louie.ai service:
 
 ### 1. Notebook API (Recommended for Jupyter)
 
@@ -64,7 +64,7 @@ The traditional client class for interacting with Louie.ai. Provides full contro
 
 ### [Available Agents](../reference/agents.md)
 
-LouieAI provides 40+ specialized agents with semantic understanding:
+Louie provides 40+ specialized agents with semantic understanding:
 - **General AI**: LouieAgent (default), TextAgent, CodeAgent
 - **Databases with Semantic Layer**: 
   - PostgresAgent, MySQLAgent, DatabricksAgent, BigQueryAgent, and more
