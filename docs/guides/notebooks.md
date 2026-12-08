@@ -12,12 +12,14 @@ A notebook is a conversational session that:
 
 ## Creating and Using Notebooks
 
-### Simple Notebook Creation
+### Using the Cursor API (Recommended)
+
+The `louie()` cursor manages a notebook automatically across calls:
 
 ```python
 import os
 import graphistry
-import louieai as lui
+from louieai import louie
 
 # Set up authentication
 graphistry.register(
@@ -26,16 +28,34 @@ graphistry.register(
     username=os.environ.get("GRAPHISTRY_USERNAME", ""),
     password=os.environ.get("GRAPHISTRY_PASSWORD", ""),
 )
-client = lui.LouieClient(server_url="https://den.louie.ai")
 
-# Create a new thread with an initial query
+# Start a named notebook and run follow-up queries in the same context
+lui = louie(default_org="my-org").new(name="Sales Analysis")
+lui("Load the Q4 sales data and show me the top 10 products")
+lui("Which regions had the highest sales?")
+
+print(lui.text)
+print(lui.url)  # Link to open this notebook in Louie
+```
+
+### Low-Level Client Methods (`thread_id`)
+
+Lower-level methods on `lui._client` (such as `create_thread`, `add_cell`, and
+`list_threads`) use `thread_id` for a notebook's identifier:
+
+```python
+from louieai import louie
+
+client = louie(server_url="https://den.louie.ai")._client
+
+# Create a new notebook with an initial query
 thread = client.create_thread(
-    name="Sales Analysis", 
+    name="Sales Analysis",
     folder="Investigations/Q4",  # optional folder (server support required)
-    initial_prompt="Load the Q4 sales data and show me the top 10 products"
+    initial_prompt="Load the Q4 sales data and show me the top 10 products",
 )
 
-print(f"Created thread: {thread.id}")
+print(f"Created notebook: {thread.id}")
 ```
 
 ### Adding Cells to Threads
