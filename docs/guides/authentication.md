@@ -253,15 +253,19 @@ To check which organization slugs your account can act in, which tools are enabl
 an organization, or which Louie server build you are connected to:
 
 ```python
-client = lui._client
+from louieai import louie
+
+client = louie()._client
 
 # Check server build (public; no auth or org required)
 build = client.version()
 print(build.get("version"), build.get("revision"))
 
-# Inspect your active org and accessible orgs
+# Inspect your active org and list accessible org slugs
 account = client.account()
-print(account.get("active_org"))
+print("Active org:", account.get("active_org"))
+for org in account.get("account", {}).get("orgs", []):
+    print(org.get("slug"), "-", org.get("name"))
 
 # Inspect enabled capabilities for a specific organization
 capabilities = client.capabilities(org="other-team")
