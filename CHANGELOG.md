@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.10.0] - 2026-12-04
 
 ### Added
+- `LouieClient.version()`, `capabilities()`, and `account()` expose Louie's build stamp,
+  caller-visible capabilities, and account/accessible organization information. `version()`
+  uses the public endpoint; `capabilities()` and `account()` support `org=` overrides and
+  refresh expired JWTs once. The client removes `jwt_token` from returned account data.
 - `default_org` at login (`louie(..., default_org="my-org")`, `LouieClient(default_org=...)`,
   `register(default_org=...)`): every request acts in that organization, sent as the
   `X-Graphistry-Org` header. `org=` on `lui(...)`, `add_cell`, `create_thread`,

@@ -114,6 +114,49 @@ A thread belongs to one organization. `lui(...)` and `client(...)` start a new t
 when a query acts in a different organization than their current thread. See
 [Choosing the Organization](../guides/authentication.md#choosing-the-organization).
 
+## Server Introspection
+
+| Method | Endpoint | Auth / Org | Returns |
+|---|---|---|---|
+| `version()` | `GET /api/version` | Public (no auth or org header; no warning) | `ServerVersion` (`version: str`, `revision: str`, `built: str`, `desktop: bool`) |
+| `capabilities(*, org=None)` | `GET /api/capabilities` | Auth + `org=` override; retries expired JWT once | `CapabilitiesResponse` (`site`, `org`) |
+| `account(*, org=None)` | `GET /api/account` | Auth + `org=` override; retries expired JWT once | `AccountResponse` (`account`, `active_org`, `orgs_permissions`; strips `jwt_token`) |
+
+See [Discovering Your Organization Slugs and Server Build](../guides/authentication.md#discovering-your-organization-slugs-and-server-build)
+for task-oriented examples.
+
+::: louieai._client.LouieClient.version
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._client.LouieClient.capabilities
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._client.LouieClient.account
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._types
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      show_if_no_docstring: true
+      show_bases: false
+      members:
+        - ServerVersion
+        - CapabilitiesResponse
+        - AccountOrg
+        - AccountDetails
+        - AccountResponse
+
 ## Chat Request Options
 
 `LouieClient.add_cell(..., options=...)`, `LouieClient.__call__(..., options=...)`,
