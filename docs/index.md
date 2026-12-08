@@ -1,8 +1,8 @@
-# LouieAI Python Client
+# Louie.ai Python Client
 
-Welcome to the **LouieAI** Python client library documentation.
+Welcome to the **Louie** Python client library documentation.
 
-**LouieAI** is Graphistry's genAI-native investigation platform. This library allows Python applications to interact with LouieAI via its API, leveraging Graphistry authentication.
+**Louie** is Graphistry's genAI-native investigation platform. This library allows Python applications to interact with Louie via its API, leveraging Graphistry authentication.
 
 <video width="100%" controls autoplay muted loop>
   <source src="https://github.com/user-attachments/assets/de73f7b3-2862-4298-b9d8-2d38426ab255" type="video/mp4">
@@ -101,7 +101,7 @@ older_df = lui[-2].df      # DataFrame from 2 queries ago
 
 ### Available Agents with Semantic Understanding
 
-LouieAI provides specialized agents that learn and understand your data:
+Louie provides specialized agents that learn and understand your data:
 
 - General Purpose: LouieAgent (default), TextAgent, CodeAgent
 - Databases with Semantic Layer: DatabricksAgent, PostgresAgent, MySQLAgent, BigQueryAgent
@@ -131,9 +131,9 @@ See the complete [Agents Reference](reference/agents.md) for all available agent
 
 ## Getting Started
 
-New to LouieAI? Start here:
+New to Louie? Start here:
 
-1. **[Installation](getting-started/installation.md)** - Install the LouieAI Python client
+1. **[Installation](getting-started/installation.md)** - Install the Louie Python client
 2. **[Authentication](getting-started/authentication.md)** - Set up authentication with PyGraphistry
 3. **[Quick Start](getting-started/quick-start.md)** - Make your first queries and explore features
 
@@ -151,16 +151,16 @@ Ready to dive deeper? These guides cover common use cases and advanced features:
 
 Complete technical documentation:
 
-- **[API Overview](api/index.md)** - Overview of the LouieAI API
+- **[API Overview](api/index.md)** - Overview of the Louie API
 - **[LouieClient Reference](api/client.md)** - Complete LouieClient documentation
-- **[Response Types](api/response-types.md)** - Understanding LouieAI response formats
+- **[Response Types](api/response-types.md)** - Understanding Louie response formats
 - **[Available Agents](reference/agents.md)** - Complete list of 40+ specialized agents
 
 ## Developer Resources
 
-Contributing to LouieAI or setting up for development:
+Contributing to Louie or setting up for development:
 
-- **[Architecture](developer/architecture.md)** - How LouieAI and Graphistry integrate
+- **[Architecture](developer/architecture.md)** - How Louie and Graphistry integrate
 - **[Development Guide](developer/development.md)** - Local development setup
 - **[Testing](developer/testing.md)** - Running and writing tests
 - **[Publishing](developer/publishing.md)** - Release process documentation
