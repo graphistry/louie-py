@@ -241,6 +241,8 @@ class UploadClient:
             elements=elements,
             stream_messages=parsed.get("stream_messages", []),
             include_reasoning=include_reasoning,
+            client=self._client,
+            org=self._client._effective_org(),
         )
 
     def _serialize_dataframe(
@@ -549,6 +551,8 @@ class UploadClient:
             elements=parsed.get("elements", []),
             stream_messages=parsed.get("stream_messages", []),
             include_reasoning=include_reasoning,
+            client=self._client,
+            org=self._client._effective_org(),
         )
 
     @staticmethod

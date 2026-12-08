@@ -118,6 +118,135 @@ A thread belongs to one organization. `lui(...)` and `client(...)` start a new t
 when a query acts in a different organization than their current thread. See
 [Choosing the Organization](../guides/authentication.md#choosing-the-organization).
 
+## Server Introspection
+
+| Method | Endpoint | Auth / Org | Returns |
+|---|---|---|---|
+| `version()` | `GET /api/version` | Public (no auth or org header; no warning) | `ServerVersion` (`version: str`, `revision: str`, `built: str`, `desktop: bool`) |
+| `capabilities(*, org=None)` | `GET /api/capabilities` | Auth + `org=` override; retries expired JWT once | `CapabilitiesResponse` (`site`, `org`) |
+| `account(*, org=None)` | `GET /api/account` | Auth + `org=` override; retries expired JWT once | `AccountResponse` (`account`, `active_org`, `orgs_permissions`; strips `jwt_token`) |
+
+See [Discovering Your Organization Slugs and Server Build](../guides/authentication.md#discovering-your-organization-slugs-and-server-build)
+for task-oriented examples.
+
+::: louieai._client.LouieClient.version
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._client.LouieClient.capabilities
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._client.LouieClient.account
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._types
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      show_if_no_docstring: true
+      show_bases: false
+      members:
+        - ServerVersion
+        - CapabilitiesResponse
+        - AccountOrg
+        - AccountDetails
+        - AccountResponse
+
+## Chat Request Options
+
+`LouieClient.add_cell(..., options=...)`, `LouieClient.__call__(..., options=...)`,
+and `lui(..., options=...)` accept an optional `ChatOptions` typed dictionary to
+override model, reasoning, or tool settings for a single text-chat request:
+
+| Key | Type & Allowed Values | Purpose |
+|---|---|---|
+| `model` | `str` (model ID configured on your server) | Override the default model for this request |
+| `reasoning_effort` | `"none" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh"` | OpenAI / Fireworks reasoning effort (supported levels depend on model) |
+| `anthropic_effort` | `"low" \| "medium" \| "high" \| "max" \| "xhigh"` | Claude 4.5+ output effort (clamped to model maximum) |
+| `extended_thinking_budget` | `int` (`>= 1024`) | Claude 4+ extended thinking token budget |
+| `service_tier` | `"standard" \| "priority"` | Opt into fast/priority tier on supported providers (`"standard"` default) |
+| `temperature` | `float` (`0.0` to `2.0`) | Sampling temperature |
+| `max_tokens` | `int` (`>= 1`) | Maximum output tokens in LLM summaries |
+| `max_cot_turns` | `int` (`>= 1`) | Maximum chain-of-thought turns per run |
+| `tools` | `Sequence[str]` (`[]` disables all tools; omitted allows all) | Allowlist of exact tool/agent names enabled on your server |
+| `tools_exclude` | `Sequence[str]` | Denylist of exact tool/agent names to exclude for this request |
+
+- **Validation:** Unknown keys or out-of-range values are rejected by the server (`422`).
+- **Transport:** `/api/chat/` sends request fields in a JSON POST body, so long prompts
+  do not expand the request URL.
+- **Scope:** Text chat only; passing `options=` with DataFrame, image, or binary upload
+  inputs raises `ValueError`.
+
+See [Per-Request Chat Options](../guides/query-patterns.md#per-request-chat-options) for
+usage examples.
+
+::: louieai._client.LouieClient.add_cell
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._types
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      show_if_no_docstring: true
+      show_bases: false
+      members:
+        - ChatOptions
+        - ReasoningEffort
+        - AnthropicEffort
+        - ServiceTier
+
+## Binary Artifacts
+
+Binary artifacts are non-tabular files stored in a notebook cell — such as generated
+PNG charts, exported PDFs, ZIP archives, or uploaded binary files — returned as
+`BinaryElement` entries in `response.binary_elements` / `lui.binary_elements`.
+
+| Surface | Method / Property | Returns |
+|---|---|---|
+| `LouieClient` | `get_binary_info(thread_id, element_id, *, org=None)` | `BinaryInfo` (`id`, `type`, `filename`, `content_type`, `size`, `has_data`, `has_filepath`) |
+| `LouieClient` | `download_binary(thread_id, element_id, *, org=None)` | Raw `bytes` from `GET /api/chat/{thread_id}/binary/{element_id}/download` |
+| `Response` / `Cursor` | `binary_elements`, `get_binary_info(element_id, *, org=None)`, `download_binary(element_id, *, org=None)` | Helpers bound to the response's notebook and organization |
+
+Both client methods send auth and org headers, refresh expired JWTs once, and accept a
+keyword-only `org=` override. See
+[Downloading Binary Outputs](../guides/query-patterns.md#downloading-binary-outputs) for
+an example of saving artifacts to disk.
+
+::: louieai._client.LouieClient.get_binary_info
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._client.LouieClient.download_binary
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._types
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      show_if_no_docstring: true
+      show_bases: false
+      members:
+        - BinaryInfo
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:
