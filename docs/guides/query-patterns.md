@@ -56,6 +56,42 @@ lui("If there are more than 100 failed login attempts today, show me the geograp
 lui("Compare this week's sales performance to the same week last year, highlighting significant changes")
 ```
 
+### Per-Request Chat Options
+
+Pass `options=` to `lui(...)` or `client.add_cell(...)` to steer tools, reasoning depth,
+or sampling parameters for a single text query without changing server defaults:
+
+```python
+# Deterministic, bounded run using only the graph visualization tool
+lui(
+    "Plot the top 50 edges by weight",
+    options={
+        "tools": ["GraphAgent"],
+        "temperature": 0.0,
+        "max_cot_turns": 3,
+    },
+)
+
+# Disable all tools for a fast pure-LLM summary on the priority tier
+lui(
+    "Summarize the findings above in 3 bullets",
+    options={
+        "tools": [],
+        "reasoning_effort": "low",
+        "service_tier": "priority",
+        "max_tokens": 512,
+    },
+)
+```
+
+- Import `ChatOptions` (`from louieai import ChatOptions`) if you want static type
+  checking and IDE autocomplete for option keys and literals.
+- Tool and agent names must match those enabled in your organization (see
+  [Agents Reference](../reference/agents.md)).
+- `options=` applies to text chat only (not file uploads).
+- See the [Chat Request Options API reference](../api/client.md#chat-request-options)
+  for all keys and exact value ranges.
+
 ## Working with Results
 
 Access previous results using the cursor history:

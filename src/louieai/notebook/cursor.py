@@ -11,7 +11,7 @@ import pandas as pd
 from louieai._client import LouieClient, Response
 from louieai._org import uses_request_org
 from louieai._tracing import generate_trace_id
-from louieai._types import BinaryInfo, ShareMode, UserAgent
+from louieai._types import BinaryInfo, ChatOptions, ShareMode, UserAgent
 
 from ._html import graph_url
 
@@ -848,6 +848,7 @@ class Cursor:
         include_reasoning: bool | None = None,
         share_mode: ShareMode | None = None,
         org: str | None = None,
+        options: ChatOptions | None = None,
         **kwargs: Any,
     ) -> "Cursor":
         """Execute a query with implicit thread management and optional DataFrame.
@@ -870,6 +871,8 @@ class Cursor:
                 ``default_org``. A thread belongs to one organization, so a query
                 in another organization than the current thread's starts a new
                 thread (``lui.thread_id`` changes).
+            options: Per-request chat options for text queries, such as ``model``,
+                ``tools``, and ``tools_exclude``. Tool filters should be lists.
             **kwargs: Additional arguments, mostly for the upload made when a
                 DataFrame, image, or binary file is passed:
                 - format: "parquet" (default), "csv", "json", "jsonl", or "arrow"
@@ -1021,6 +1024,12 @@ class Cursor:
                 f"Unsupported first argument type: {type(prompt)}. "
                 "Expected string prompt, DataFrame, image, or binary file"
             )
+        if options is not None and (
+            actual_df is not None
+            or actual_image is not None
+            or actual_binary is not None
+        ):
+            raise ValueError("options= is supported for text chat queries only.")
         # A thread belongs to one org: a query acting in another org starts a
         # new thread there instead of writing into this one.
         org = self._client._effective_org()
@@ -1130,6 +1139,7 @@ class Cursor:
                     name=self._name,
                     folder=self._folder,
                     session_trace_id=self._trace_id,
+                    options=options,
                 )
 
                 # Create Response object from streaming result
@@ -1156,6 +1166,7 @@ class Cursor:
                     share_mode=use_share_mode,
                     user_agent=self._user_agent,
                     session_trace_id=self._trace_id,
+                    options=options,
                 )
 
             # Update thread ID in case it was created

@@ -247,6 +247,34 @@ server rejects. Set an organization to keep a thread going reliably. Logging in 
 one is deprecated, and the client warns (`FutureWarning`). A future release will
 require an organization.
 
+### Discovering Your Organization Slugs and Server Build
+
+To check which organization slugs your account can act in, which tools are enabled in
+an organization, or which Louie server build you are connected to:
+
+```python
+from louieai import louie
+
+client = louie()._client
+
+# Check server build (public; no auth or org required)
+build = client.version()
+print(build.get("version"), build.get("revision"))
+
+# Inspect your active org and list accessible org slugs
+account = client.account()
+print("Active org:", account.get("active_org"))
+for org in account.get("account", {}).get("orgs", []):
+    print(org.get("slug"), "-", org.get("name"))
+
+# Inspect enabled capabilities for a specific organization
+capabilities = client.capabilities(org="other-team")
+print(capabilities.get("org"))
+```
+
+See the [Server Introspection API reference](../api/client.md#server-introspection) for
+endpoint and return-field details.
+
 ## Authentication Options Reference
 
 | Parameter | Type | Description | Example |
