@@ -7,22 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-08
+
 ### Added
-- Added a typed Incident Timelines REST client for listing, searching, relating,
-  fetching, creating, generating, and deleting timelines. Includes organization
-  overrides and dedicated API and workflow documentation.
-- Added `LouieClient.skills` methods for skill CRUD, file management, import planning/import,
-  and thread activation. Added per-call `skills=` selection to `add_cell`, `lui(...)`, and
-  DataFrame, image, and binary uploads. See the [Skills guide](docs/guides/skills.md) and
-  [Skills API reference](docs/api/skills.md).
-- Binary artifact metadata and byte downloads through `LouieClient`, `Response`, and
-  notebook `Cursor`, with organization-scoped authenticated requests.
-- `options=` on `lui(...)` and `LouieClient.add_cell(...)` for per-request chat settings,
-  including model overrides and tool filters. Chat request fields are now sent in a JSON
-  body instead of the URL query string, supporting long prompts without oversized URLs.
+- **Server introspection (#78):** `LouieClient.version()`, `capabilities()`, and
+  `account()` with concrete exported `TypedDict` schemas (`ServerVersion`,
+  `CapabilitiesResponse`, `AccountOrg`, `AccountDetails`, `AccountResponse`),
+  per-request `org=` overrides, automatic JWT refresh, and JWT stripping on `account()`.
+- **Per-request chat options (#79):** `options=` (`ChatOptions`, `ReasoningEffort`,
+  `AnthropicEffort`, `ServiceTier`) on `lui(...)`, `LouieClient.__call__(...)`, and
+  `LouieClient.add_cell(...)` for per-request model, reasoning, sampling, and tool-filter
+  overrides. `/api/chat/` now sends request fields in a JSON POST body instead of the URL
+  query string, supporting long prompts cleanly.
+- **Binary artifact downloads (#80):** `get_binary_info()` (`BinaryInfo`) and
+  `download_binary()` on `LouieClient`, `Response`, and notebook `Cursor`, with
+  organization-scoped authenticated requests for non-tabular notebook outputs.
+- **Skills client & per-call selection (#82):** `LouieClient.skills` for skill CRUD,
+  folder file management (`list_files`, `get_file`, `put_file`, `rename_file`,
+  `delete_file`), import planning/commit (`plan_import`, `import_files`), and persistent
+  notebook activation (`activate`, `deactivate`), plus functional per-call `skills=` on
+  `lui(...)`, `add_cell`, and upload methods with concrete exported `TypedDict` schemas.
+- **Incident Timelines client (#83):** `LouieClient.timelines` for `list()`, `search()`,
+  `related()`, `get()`, symbolic `create()`, async LLM `generate()`, and `delete()`, with
+  concrete exported `TypedDict` schemas (`Timeline`, `TimelineManifest`,
+  `TimelineGoldShape`, etc.) and per-request `org=` overrides.
 
 ### Documentation
-- Use notebook terminology consistently across public documentation and add regression coverage.
+- Normalized public documentation, notebooks, and site metadata to **notebook**
+  terminology and **Louie.ai** / **Louie** branding, with automated regression tests
+  (`tests/unit/docs/test_docs_terminology.py`) (#84).
+- Added auto-generated `mkdocstrings` API reference sections with clickable signature
+  type cross-references and Pygments syntax highlighting across code blocks.
+- Added guides and API references for Skills, Incident Timelines, and Notebooks, and
+  expanded the Authentication and Query Patterns guides.
 
 ## [0.10.1] - 2026-12-05
 
