@@ -36,6 +36,7 @@ If you want a skill pinned (or explicitly hidden with `state="excluded"`) for ev
 subsequent turn in a notebook without repeating `skills=`:
 
 ```python
+thread_id = lui.thread_id
 client.skills.activate(thread_id, skill_id)
 # Later, return the skill to default behavior:
 client.skills.deactivate(thread_id, skill_id)
@@ -78,16 +79,21 @@ resources), you can preview what the server will create or overwrite before comm
 
 ```python
 # 1. Dry-run preview from in-memory (filename, bytes) pairs
-preview = client.skills.import_files(
-    [
-        ("triage-guide/SKILL.md", b"# Triage guide\n"),
-        ("triage-guide/data.csv", b"service,threshold\nauth,0.95\n"),
-    ],
-    dry_run=True,
-)
+files_to_import = [
+    ("triage-guide/SKILL.md", b"# Triage guide\n"),
+    ("triage-guide/data.csv", b"service,threshold\nauth,0.95\n"),
+]
+preview = client.skills.import_files(files_to_import, dry_run=True)
 print(preview.get("plan_digest"), preview.get("skills"))
 
-# 2. Or plan first using only relative paths and byte sizes (no upload yet)
+# 2. Commit the reviewed import using the preview's plan_digest
+result = client.skills.import_files(
+    files_to_import,
+    dry_run=False,
+    plan_digest=preview.get("plan_digest"),
+)
+
+# Or plan first using only relative paths and byte sizes (no upload yet)
 plan = client.skills.plan_import(
     [
         {"path": "triage-guide/SKILL.md", "size": 16},
@@ -96,7 +102,5 @@ plan = client.skills.plan_import(
 )
 ```
 
-After inspecting the returned `SkillImportPlan`, pass `plan_digest` (and optionally
-`selected_roots` / `names`) to `client.skills.import_files(...)` with `dry_run=False`
-to commit the reviewed import. See the [Skills API reference](../api/skills.md) for
-exact parameter and schema types.
+See the [Skills API reference](../api/skills.md) for optional `selected_roots` / `names`
+filtering and full schema types.
