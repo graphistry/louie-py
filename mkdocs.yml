@@ -85,6 +85,7 @@ plugins:
             show_source: true
             show_if_no_docstring: false
             show_signature_annotations: true
+            signature_crossrefs: true
             show_symbol_type_heading: true
             show_symbol_type_toc: true
             docstring_style: google

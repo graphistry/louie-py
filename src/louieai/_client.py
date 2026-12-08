@@ -29,7 +29,13 @@ from ._table_ai import (
     normalize_table_ai_overrides,
 )
 from ._tracing import get_traceparent
-from ._types import ShareMode, UserAgent
+from ._types import (
+    AccountResponse,
+    CapabilitiesResponse,
+    ServerVersion,
+    ShareMode,
+    UserAgent,
+)
 from .auth import AuthManager, auto_retry_auth
 
 logger = logging.getLogger(__name__)
@@ -413,6 +419,7 @@ class LouieClient:
             graphistry_server: Graphistry server URL for direct authentication
 
         Examples:
+            ```python
             # Use existing graphistry authentication
             client = LouieClient()
 
@@ -420,14 +427,14 @@ class LouieClient:
             client = LouieClient(
                 username="user",
                 password="pass",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Use personal key authentication (recommended for service accounts)
             client = LouieClient(
                 personal_key_id="<your-personal-key-id>",
                 personal_key_secret="<your-personal-key-secret>",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Specify organization
@@ -435,7 +442,7 @@ class LouieClient:
                 username="user",
                 password="pass",
                 org_name="my-org",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Act in an organization, and in another one for one call
@@ -449,14 +456,15 @@ class LouieClient:
             # Anonymous auth for Louie Desktop (if enabled)
             client = LouieClient(
                 server_url="http://127.0.0.1:10013",
-                anonymous=True
+                anonymous=True,
             )
 
             # Direct bearer token (no refresh)
             client = LouieClient(
                 server_url="https://den.louie.ai",
-                token="<token>"
+                token="<token>",
             )
+            ```
         """
         self.server_url = server_url.rstrip("/")
         self._default_org = default_org
@@ -570,8 +578,10 @@ class LouieClient:
             Self for chaining
 
         Examples:
+            ```python
             client.register(username="user", password="pass")
             client.register(api_key="key-123", default_org="my-org")
+            ```
         """
         default_org = kwargs.pop("default_org", None)
         if default_org is not None:
@@ -677,6 +687,61 @@ class LouieClient:
         if hasattr(self._auth_manager, "_credentials"):
             org_name = self._auth_manager._credentials.get("org_name")
         return self._org_header_value(str(org_name)) if org_name else None
+
+    def _get_json_object(
+        self, path: str, *, headers: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        """GET a JSON object and preserve the server's HTTP error detail."""
+        response = self._client.get(
+            f"{self.server_url}{path}", headers=headers, timeout=self._timeout
+        )
+        raise_for_status(response)
+        data = response.json()
+        if not isinstance(data, dict):
+            raise RuntimeError(f"{path} response was not an object.")
+        return cast(dict[str, Any], data)
+
+    def version(self) -> ServerVersion:
+        """Return the public server build stamp from ``GET /api/version``.
+
+        The endpoint does not require authentication or organization context.
+        Its keys include ``version``, ``revision``, ``built``, and ``desktop``.
+        """
+        return cast(ServerVersion, self._get_json_object("/api/version"))
+
+    @uses_request_org
+    @auto_retry_auth
+    def capabilities(self, *, org: str | None = None) -> CapabilitiesResponse:
+        """Return server capabilities visible to the current account.
+
+        Args:
+            org: Organization slug this call acts in; overrides ``default_org``.
+
+        Returns:
+            ``CapabilitiesResponse`` from ``GET /api/capabilities``.
+        """
+        return cast(
+            CapabilitiesResponse,
+            self._get_json_object("/api/capabilities", headers=self._get_headers()),
+        )
+
+    @uses_request_org
+    @auto_retry_auth
+    def account(self, *, org: str | None = None) -> AccountResponse:
+        """Return the current account and its accessible organizations.
+
+        Args:
+            org: Organization slug this call acts in; overrides ``default_org``.
+
+        Returns:
+            ``AccountResponse`` from ``GET /api/account``. The account's JWT is
+            removed if an older or custom server includes it in the response.
+        """
+        data = self._get_json_object("/api/account", headers=self._get_headers())
+        account_info = data.get("account")
+        if isinstance(account_info, dict):
+            account_info.pop("jwt_token", None)
+        return cast(AccountResponse, data)
 
     def _explicit_org_header_value(self, org: str) -> str:
         """Pick the ``X-Graphistry-Org`` value for ``default_org`` or ``org=``.
