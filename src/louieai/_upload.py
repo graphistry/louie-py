@@ -9,7 +9,7 @@ import mimetypes
 import os
 import sys
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO
 
@@ -59,6 +59,7 @@ class UploadClient:
         folder: str | None = None,
         parsing_options: dict[str, Any] | None = None,
         table_ai_overrides: TableAIOverrides | Mapping[str, Any] | None = None,
+        skills: Sequence[str] | None = None,
         session_trace_id: str | None = None,
         **legacy_overrides: Any,
     ) -> Response:
@@ -134,6 +135,8 @@ class UploadClient:
             "include_reasoning": str(include_reasoning).lower(),
             "share_mode": share_mode,
         }
+        if skills is not None:
+            data["skills"] = json.dumps(list(skills))
 
         # Add optional fields
         if thread_id:
@@ -238,6 +241,8 @@ class UploadClient:
             elements=elements,
             stream_messages=parsed.get("stream_messages", []),
             include_reasoning=include_reasoning,
+            client=self._client,
+            org=self._client._effective_org(),
         )
 
     def _serialize_dataframe(
@@ -353,6 +358,7 @@ class UploadClient:
         name: str | None = None,
         folder: str | None = None,
         filename: str | None = None,
+        skills: Sequence[str] | None = None,
         session_trace_id: str | None = None,
     ) -> Response:
         """Upload an image with a natural language query for analysis.
@@ -419,6 +425,7 @@ class UploadClient:
             share_mode=share_mode,
             name=name,
             folder=folder,
+            skills=skills,
             session_trace_id=session_trace_id,
         )
 
@@ -437,6 +444,7 @@ class UploadClient:
         share_mode: str,
         name: str | None,
         folder: str | None,
+        skills: Sequence[str] | None,
         session_trace_id: str | None,
     ) -> Response:
         """POST serialized file bytes to the upload API and parse the stream.
@@ -458,6 +466,8 @@ class UploadClient:
             "include_reasoning": str(include_reasoning).lower(),
             "share_mode": share_mode,
         }
+        if skills is not None:
+            data["skills"] = json.dumps(list(skills))
 
         # Add optional fields
         if thread_id:
@@ -541,6 +551,8 @@ class UploadClient:
             elements=parsed.get("elements", []),
             stream_messages=parsed.get("stream_messages", []),
             include_reasoning=include_reasoning,
+            client=self._client,
+            org=self._client._effective_org(),
         )
 
     @staticmethod
@@ -668,6 +680,7 @@ class UploadClient:
         name: str | None = None,
         folder: str | None = None,
         filename: str | None = None,
+        skills: Sequence[str] | None = None,
         session_trace_id: str | None = None,
     ) -> Response:
         """Upload a binary file with a natural language query for analysis.
@@ -724,6 +737,7 @@ class UploadClient:
             share_mode=share_mode,
             name=name,
             folder=folder,
+            skills=skills,
             session_trace_id=session_trace_id,
         )
 

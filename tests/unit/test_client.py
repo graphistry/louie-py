@@ -274,7 +274,7 @@ class TestLouieClient:
             client.add_cell("D_test001", "Show your work", include_reasoning=True)
 
         assert (
-            mock_client_instance.stream.call_args.kwargs["params"]["include_reasoning"]
+            mock_client_instance.stream.call_args.kwargs["json"]["include_reasoning"]
             == "true"
         )
 
@@ -327,7 +327,7 @@ class TestLouieClient:
             )
 
         call_kwargs = mock_client_instance.stream.call_args.kwargs
-        params = call_kwargs.get("params", {})
+        params = call_kwargs.get("json", {})
         assert params.get("name") == "Named Thread"
         assert params.get("folder") == "BOTS/run_1"
 

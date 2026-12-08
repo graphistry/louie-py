@@ -7,11 +7,13 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 
-# These are literal REST routes retained in the architecture reference.
+# These are literal REST routes retained in the architecture and API references.
 ALLOWED_REST_WIRE_PATHS = (
     "/api/dthread/{thread_id}/cell",
     "/api/dthread/{thread_id}/df/block/{block_id}/arrow",
     "/api/dthread/create",
+    "/api/dthreads/{thread_id}/active-skills/{skill_ref}",
+    "/api/dthreads/{thread_id}/active-skills",
 )
 DEPRECATED_TERMS = re.compile(r"datathreads?|dthreads?", re.IGNORECASE)
 # Product branding is "Louie.ai" on first mention and "Louie" thereafter.

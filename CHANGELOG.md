@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a typed Incident Timelines REST client for listing, searching, relating,
   fetching, creating, generating, and deleting timelines. Includes organization
   overrides and dedicated API and workflow documentation.
+- Added `LouieClient.skills` methods for skill CRUD, file management, import planning/import,
+  and thread activation. Added per-call `skills=` selection to `add_cell`, `lui(...)`, and
+  DataFrame, image, and binary uploads. See the [Skills guide](docs/guides/skills.md) and
+  [Skills API reference](docs/api/skills.md).
+- Binary artifact metadata and byte downloads through `LouieClient`, `Response`, and
+  notebook `Cursor`, with organization-scoped authenticated requests.
+- `options=` on `lui(...)` and `LouieClient.add_cell(...)` for per-request chat settings,
+  including model overrides and tool filters. Chat request fields are now sent in a JSON
+  body instead of the URL query string, supporting long prompts without oversized URLs.
 
 ### Documentation
 - Use notebook terminology consistently across public documentation and add regression coverage.
@@ -33,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.10.0] - 2026-12-04
 
 ### Added
+- `LouieClient.version()`, `capabilities()`, and `account()` expose Louie's build stamp,
+  caller-visible capabilities, and account/accessible organization information. `version()`
+  uses the public endpoint; `capabilities()` and `account()` support `org=` overrides and
+  refresh expired JWTs once. The client removes `jwt_token` from returned account data.
 - `default_org` at login (`louie(..., default_org="my-org")`, `LouieClient(default_org=...)`,
   `register(default_org=...)`): every request acts in that organization, sent as the
   `X-Graphistry-Org` header. `org=` on `lui(...)`, `add_cell`, `create_thread`,

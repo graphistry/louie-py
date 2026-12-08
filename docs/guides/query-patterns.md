@@ -56,6 +56,42 @@ lui("If there are more than 100 failed login attempts today, show me the geograp
 lui("Compare this week's sales performance to the same week last year, highlighting significant changes")
 ```
 
+### Per-Request Chat Options
+
+Pass `options=` to `lui(...)` or `client.add_cell(...)` to steer tools, reasoning depth,
+or sampling parameters for a single text query without changing server defaults:
+
+```python
+# Deterministic, bounded run using only the graph visualization tool
+lui(
+    "Plot the top 50 edges by weight",
+    options={
+        "tools": ["GraphAgent"],
+        "temperature": 0.0,
+        "max_cot_turns": 3,
+    },
+)
+
+# Disable all tools for a fast pure-LLM summary on the priority tier
+lui(
+    "Summarize the findings above in 3 bullets",
+    options={
+        "tools": [],
+        "reasoning_effort": "low",
+        "service_tier": "priority",
+        "max_tokens": 512,
+    },
+)
+```
+
+- Import `ChatOptions` (`from louieai import ChatOptions`) if you want static type
+  checking and IDE autocomplete for option keys and literals.
+- Tool and agent names must match those enabled in your organization (see
+  [Agents Reference](../reference/agents.md)).
+- `options=` applies to text chat only (not file uploads).
+- See the [Chat Request Options API reference](../api/client.md#chat-request-options)
+  for all keys and exact value ranges.
+
 ## Working with Results
 
 Access previous results using the cursor history:
@@ -67,6 +103,40 @@ df = lui[-1].df
 for response in lui.history[-5:]:
     print(response.text)
 ```
+
+### Downloading Binary Outputs
+
+When a notebook cell produces a non-tabular file — such as a generated PNG chart,
+exported PDF report, or ZIP archive — it appears in `lui.binary_elements`. You can
+inspect its filename/content type and save the raw bytes to disk:
+
+```python
+from pathlib import Path
+
+lui("Export the chart as PNG")
+
+for elem in lui.binary_elements:
+    element_id = elem.get("id")
+    if not element_id:
+        continue
+    info = lui.get_binary_info(element_id)
+    raw_bytes = lui.download_binary(element_id)
+    out_name = info.get("filename") or f"{element_id}.bin"
+    Path(out_name).write_bytes(raw_bytes)
+```
+
+Or save a single known element directly as `.png`:
+
+```python
+from pathlib import Path
+
+lui("Generate a summary chart")
+raw_png = lui.download_binary("chart-element-id")
+Path("chart.png").write_bytes(raw_png)
+```
+
+See the [Binary Artifacts API reference](../api/client.md#binary-artifacts) for
+`BinaryInfo` fields and `LouieClient` / `Response` signatures.
 
 ## DataFrame Analysis Patterns
 

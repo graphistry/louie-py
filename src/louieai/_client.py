@@ -8,9 +8,10 @@ import re
 import time
 import unicodedata
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
+from urllib.parse import quote
 
 import httpx
 import pandas as pd
@@ -29,13 +30,24 @@ from ._table_ai import (
     normalize_table_ai_overrides,
 )
 from ._tracing import get_traceparent
-from ._types import ShareMode, UserAgent
+from ._types import (
+    AccountResponse,
+    BinaryInfo,
+    CapabilitiesResponse,
+    ChatOptions,
+    ServerVersion,
+    ShareMode,
+    UserAgent,
+)
 from .auth import AuthManager, auto_retry_auth
 
 if TYPE_CHECKING:
     from ._timelines import TimelinesClient
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from ._skills import SkillsClient
 
 # An org slug the server could hold that is also a valid HTTP header value:
 # the server's slug alphabet ([-\w]) restricted to ASCII.
@@ -65,6 +77,8 @@ class Response:
         *,
         stream_messages: list[dict[str, Any]] | None = None,
         include_reasoning: bool | None = None,
+        client: LouieClient | None = None,
+        org: str | None = None,
     ):
         """Initialize a response.
 
@@ -74,11 +88,15 @@ class Response:
             stream_messages: Ordered raw streaming envelopes when available.
             include_reasoning: Whether structural reasoning was requested. ``None``
                 preserves conservative behavior for manually constructed responses.
+            client: Client used for the request, enabling binary download helpers.
+            org: Organization this response belongs to, for later binary requests.
         """
         self.thread_id = thread_id
         self.elements = elements
         self.stream_messages = list(stream_messages or [])
         self.include_reasoning = include_reasoning
+        self._client = client
+        self.org = org
 
     @staticmethod
     def _element_text(element: dict[str, Any]) -> str:
@@ -345,6 +363,27 @@ class Response:
         """Get all DataFrames from the response."""
         return [elem["table"] for elem in self.dataframe_elements if "table" in elem]
 
+    @property
+    def binary_elements(self) -> list[dict[str, Any]]:
+        """Get binary output elements from the response."""
+        return [e for e in self.elements if e.get("type") == "BinaryElement"]
+
+    def get_binary_info(self, element_id: str, *, org: str | None = None) -> BinaryInfo:
+        """Fetch metadata for one binary element in this response's thread."""
+        if self._client is None:
+            raise RuntimeError("This response is not bound to a LouieClient.")
+        return self._client.get_binary_info(
+            self.thread_id, element_id, org=org if org is not None else self.org
+        )
+
+    def download_binary(self, element_id: str, *, org: str | None = None) -> bytes:
+        """Download one binary element from this response's thread."""
+        if self._client is None:
+            raise RuntimeError("This response is not bound to a LouieClient.")
+        return self._client.download_binary(
+            self.thread_id, element_id, org=org if org is not None else self.org
+        )
+
 
 class LouieClient:
     """
@@ -416,6 +455,7 @@ class LouieClient:
             graphistry_server: Graphistry server URL for direct authentication
 
         Examples:
+            ```python
             # Use existing graphistry authentication
             client = LouieClient()
 
@@ -423,14 +463,14 @@ class LouieClient:
             client = LouieClient(
                 username="user",
                 password="pass",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Use personal key authentication (recommended for service accounts)
             client = LouieClient(
                 personal_key_id="<your-personal-key-id>",
                 personal_key_secret="<your-personal-key-secret>",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Specify organization
@@ -438,7 +478,7 @@ class LouieClient:
                 username="user",
                 password="pass",
                 org_name="my-org",
-                graphistry_server="hub.graphistry.com"
+                graphistry_server="hub.graphistry.com",
             )
 
             # Act in an organization, and in another one for one call
@@ -452,14 +492,15 @@ class LouieClient:
             # Anonymous auth for Louie Desktop (if enabled)
             client = LouieClient(
                 server_url="http://127.0.0.1:10013",
-                anonymous=True
+                anonymous=True,
             )
 
             # Direct bearer token (no refresh)
             client = LouieClient(
                 server_url="https://den.louie.ai",
-                token="<token>"
+                token="<token>",
             )
+            ```
         """
         self.server_url = server_url.rstrip("/")
         self._default_org = default_org
@@ -469,6 +510,7 @@ class LouieClient:
         self._timeout = timeout
         self._streaming_timeout = streaming_timeout
         self._client = httpx.Client(timeout=timeout)
+        self._skills_client: SkillsClient | None = None
         self._timelines_client: TimelinesClient | None = None
 
         if server is not None:
@@ -564,6 +606,15 @@ class LouieClient:
         return self._auth_manager
 
     @property
+    def skills(self) -> SkillsClient:
+        """REST methods for managing skills and thread activations."""
+        if self._skills_client is None:
+            from ._skills import SkillsClient
+
+            self._skills_client = SkillsClient(self)
+        return self._skills_client
+
+    @property
     def timelines(self) -> TimelinesClient:
         """REST methods for incident timelines."""
         if self._timelines_client is None:
@@ -583,8 +634,10 @@ class LouieClient:
             Self for chaining
 
         Examples:
+            ```python
             client.register(username="user", password="pass")
             client.register(api_key="key-123", default_org="my-org")
+            ```
         """
         default_org = kwargs.pop("default_org", None)
         if default_org is not None:
@@ -639,6 +692,71 @@ class LouieClient:
             logger.debug("Full error details: ", exc_info=True)
             return None
 
+    @uses_request_org
+    @auto_retry_auth
+    def get_binary_info(
+        self,
+        thread_id: str,
+        element_id: str,
+        *,
+        org: str | None = None,
+    ) -> BinaryInfo:
+        """Get metadata for a binary output element.
+
+        Args:
+            thread_id: Thread containing the binary element.
+            element_id: Binary element ID.
+            org: Organization this request acts in; overrides ``default_org``.
+
+        Returns:
+            Metadata returned by the binary info endpoint.
+        """
+        path = (
+            f"/api/chat/{quote(thread_id, safe='')}/binary/"
+            f"{quote(element_id, safe='')}/info"
+        )
+        response = self._client.get(
+            f"{self.server_url}{path}",
+            headers=self._get_headers(),
+            timeout=self._timeout,
+        )
+        raise_for_status(response)
+        data = response.json()
+        if not isinstance(data, dict):
+            raise RuntimeError("Binary info response was not an object.")
+        return cast(BinaryInfo, data)
+
+    @uses_request_org
+    @auto_retry_auth
+    def download_binary(
+        self,
+        thread_id: str,
+        element_id: str,
+        *,
+        org: str | None = None,
+    ) -> bytes:
+        """Download binary output bytes.
+
+        Args:
+            thread_id: Thread containing the binary element.
+            element_id: Binary element ID.
+            org: Organization this request acts in; overrides ``default_org``.
+
+        Returns:
+            Raw bytes of the binary element.
+        """
+        path = (
+            f"/api/chat/{quote(thread_id, safe='')}/binary/"
+            f"{quote(element_id, safe='')}/download"
+        )
+        response = self._client.get(
+            f"{self.server_url}{path}",
+            headers=self._get_headers(),
+            timeout=self._timeout,
+        )
+        raise_for_status(response)
+        return response.content
+
     def _get_headers(
         self, session_trace_id: str | None = None, traceparent: str | None = None
     ) -> dict[str, str]:
@@ -690,6 +808,61 @@ class LouieClient:
         if hasattr(self._auth_manager, "_credentials"):
             org_name = self._auth_manager._credentials.get("org_name")
         return self._org_header_value(str(org_name)) if org_name else None
+
+    def _get_json_object(
+        self, path: str, *, headers: dict[str, str] | None = None
+    ) -> dict[str, Any]:
+        """GET a JSON object and preserve the server's HTTP error detail."""
+        response = self._client.get(
+            f"{self.server_url}{path}", headers=headers, timeout=self._timeout
+        )
+        raise_for_status(response)
+        data = response.json()
+        if not isinstance(data, dict):
+            raise RuntimeError(f"{path} response was not an object.")
+        return cast(dict[str, Any], data)
+
+    def version(self) -> ServerVersion:
+        """Return the public server build stamp from ``GET /api/version``.
+
+        The endpoint does not require authentication or organization context.
+        Its keys include ``version``, ``revision``, ``built``, and ``desktop``.
+        """
+        return cast(ServerVersion, self._get_json_object("/api/version"))
+
+    @uses_request_org
+    @auto_retry_auth
+    def capabilities(self, *, org: str | None = None) -> CapabilitiesResponse:
+        """Return server capabilities visible to the current account.
+
+        Args:
+            org: Organization slug this call acts in; overrides ``default_org``.
+
+        Returns:
+            ``CapabilitiesResponse`` from ``GET /api/capabilities``.
+        """
+        return cast(
+            CapabilitiesResponse,
+            self._get_json_object("/api/capabilities", headers=self._get_headers()),
+        )
+
+    @uses_request_org
+    @auto_retry_auth
+    def account(self, *, org: str | None = None) -> AccountResponse:
+        """Return the current account and its accessible organizations.
+
+        Args:
+            org: Organization slug this call acts in; overrides ``default_org``.
+
+        Returns:
+            ``AccountResponse`` from ``GET /api/account``. The account's JWT is
+            removed if an older or custom server includes it in the response.
+        """
+        data = self._get_json_object("/api/account", headers=self._get_headers())
+        account_info = data.get("account")
+        if isinstance(account_info, dict):
+            account_info.pop("jwt_token", None)
+        return cast(AccountResponse, data)
 
     def _explicit_org_header_value(self, org: str) -> str:
         """Pick the ``X-Graphistry-Org`` value for ``default_org`` or ``org=``.
@@ -927,7 +1100,7 @@ class LouieClient:
         response = self._client.post(
             f"{self.server_url}/api/chat_singleshot/",
             headers=headers,
-            params=params,
+            json=params,
             timeout=self._timeout,
         )
         raise_for_status(response)
@@ -943,6 +1116,8 @@ class LouieClient:
             elements=elements,
             stream_messages=parsed.get("stream_messages", []),
             include_reasoning=include_reasoning,
+            client=self,
+            org=self._effective_org(),
         )
 
     @uses_request_org
@@ -1024,6 +1199,8 @@ class LouieClient:
         share_mode: ShareMode = "Private",
         user_agent: UserAgent = "API",
         table_ai_overrides: TableAIOverrides | Mapping[str, Any] | None = None,
+        skills: Sequence[str] | None = None,
+        options: ChatOptions | None = None,
         use_batch: bool | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
@@ -1043,6 +1220,9 @@ class LouieClient:
             share_mode: Visibility mode - "Private", "Organization", or "Public"
             user_agent: DataThread creation_user_agent — "API" or "Louie"
             table_ai_overrides: Structured overrides via dataclass or mapping.
+            skills: Skill references to select for this request.
+            options: Per-request chat options such as ``model``, ``tools``, or
+                ``tools_exclude``. Tool filters should be JSON-compatible lists.
             use_batch: Force singleshot (`True`) or streaming (`False`); defaults to
                 singleshot when overrides are provided.
             session_trace_id: Optional session trace ID for distributed tracing
@@ -1085,6 +1265,10 @@ class LouieClient:
             )
         overrides.update(legacy_params)
         params.update(overrides)
+        if skills is not None:
+            params["skills"] = ",".join(skills)
+        if options is not None:
+            params["options"] = dict(options)
 
         if use_batch or (use_batch is None and bool(overrides)):
             return self._chat_singleshot(params, include_reasoning=include_reasoning)
@@ -1104,7 +1288,7 @@ class LouieClient:
 
         with stream_client:
             with stream_client.stream(
-                "POST", f"{self.server_url}/api/chat/", headers=headers, params=params
+                "POST", f"{self.server_url}/api/chat/", headers=headers, json=params
             ) as response:
                 raise_for_status(response)
 
@@ -1183,6 +1367,8 @@ class LouieClient:
             elements=elements,
             stream_messages=result.get("stream_messages", []),
             include_reasoning=include_reasoning,
+            client=self,
+            org=self._effective_org(),
         )
 
     @uses_request_org
@@ -1386,6 +1572,7 @@ class LouieClient:
         name: str | None = None,
         folder: str | None = None,
         parsing_options: dict[str, Any] | None = None,
+        skills: Sequence[str] | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
     ) -> Response:
@@ -1402,6 +1589,7 @@ class LouieClient:
             name: Optional thread name
             folder: Optional folder path for the thread (server support required)
             parsing_options: Format-specific parsing options
+            skills: Skill references to select for this upload request.
             session_trace_id: Optional session trace ID for distributed tracing
                 correlation when OpenTelemetry is not available.
             org: Organization slug this call acts in; overrides ``default_org``.
@@ -1415,6 +1603,7 @@ class LouieClient:
         if not hasattr(self, "_upload_client"):
             self._upload_client = UploadClient(self)
 
+        skills_kwargs: dict[str, Any] = {"skills": skills} if skills is not None else {}
         return self._upload_client.upload_dataframe(
             prompt=prompt,
             df=df,
@@ -1428,6 +1617,7 @@ class LouieClient:
             folder=folder,
             parsing_options=parsing_options,
             session_trace_id=session_trace_id,
+            **skills_kwargs,
         )
 
     @uses_request_org
@@ -1443,6 +1633,7 @@ class LouieClient:
         share_mode: str = "Private",
         name: str | None = None,
         folder: str | None = None,
+        skills: Sequence[str] | None = None,
         filename: str | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
@@ -1458,6 +1649,7 @@ class LouieClient:
             share_mode: Visibility setting
             name: Optional thread name
             folder: Optional folder path for the thread (server support required)
+            skills: Skill references to select for this upload request.
             filename: Optional filename to send, as given (empty means
                 unset); include an image extension. Default: the path's or
                 file object's name, with the extension taken from the image's
@@ -1477,6 +1669,7 @@ class LouieClient:
         if not hasattr(self, "_upload_client"):
             self._upload_client = UploadClient(self)
 
+        skills_kwargs: dict[str, Any] = {"skills": skills} if skills is not None else {}
         return self._upload_client.upload_image(
             prompt=prompt,
             image=image,
@@ -1489,6 +1682,7 @@ class LouieClient:
             folder=folder,
             filename=filename,
             session_trace_id=session_trace_id,
+            **skills_kwargs,
         )
 
     @uses_request_org
@@ -1504,6 +1698,7 @@ class LouieClient:
         share_mode: str = "Private",
         name: str | None = None,
         folder: str | None = None,
+        skills: Sequence[str] | None = None,
         filename: str | None = None,
         session_trace_id: str | None = None,
         org: str | None = None,
@@ -1519,6 +1714,7 @@ class LouieClient:
             share_mode: Visibility setting
             name: Optional thread name
             folder: Optional folder path for the thread (server support required)
+            skills: Skill references to select for this upload request.
             filename: Optional filename to use
             session_trace_id: Optional session trace ID for distributed tracing
                 correlation when OpenTelemetry is not available.
@@ -1532,6 +1728,7 @@ class LouieClient:
         if not hasattr(self, "_upload_client"):
             self._upload_client = UploadClient(self)
 
+        skills_kwargs: dict[str, Any] = {"skills": skills} if skills is not None else {}
         return self._upload_client.upload_binary(
             prompt=prompt,
             file=file,
@@ -1544,6 +1741,7 @@ class LouieClient:
             folder=folder,
             filename=filename,
             session_trace_id=session_trace_id,
+            **skills_kwargs,
         )
 
     def __enter__(self):
