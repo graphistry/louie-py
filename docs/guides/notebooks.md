@@ -49,88 +49,88 @@ from louieai import louie
 client = louie(server_url="https://den.louie.ai")._client
 
 # Create a new notebook with an initial query
-thread = client.create_thread(
+notebook = client.create_thread(
     name="Sales Analysis",
     folder="Investigations/Q4",  # optional folder (server support required)
     initial_prompt="Load the Q4 sales data and show me the top 10 products",
 )
 
-print(f"Created notebook: {thread.id}")
+print(f"Created notebook: {notebook.id}")
 ```
 
-### Adding Cells to Threads
+### Adding Cells to Notebooks
 
 ```python
 # Continue the conversation by adding cells
-response1 = client.add_cell(thread.id, "Which regions had the highest sales?")
-response2 = client.add_cell(thread.id, "Create a visualization comparing regions")
-response3 = client.add_cell(thread.id, "What trends do you see month-over-month?")
+response1 = client.add_cell(notebook.id, "Which regions had the highest sales?")
+response2 = client.add_cell(notebook.id, "Create a visualization comparing regions")
+response3 = client.add_cell(notebook.id, "What trends do you see month-over-month?")
 
 # Each query builds on the previous context
 ```
 
-### Creating Threads Without Initial Prompts
+### Creating Notebooks Without Initial Prompts
 
 ```python
-# Create an empty thread first
-thread = client.create_thread(name="Customer Analysis")
+# Create an empty notebook first
+notebook = client.create_thread(name="Customer Analysis")
 
 # Then add your first query
-response = client.add_cell(thread.id, "Load customer data from last quarter")
+response = client.add_cell(notebook.id, "Load customer data from last quarter")
 ```
 
-### One-Shot Queries (Auto-Thread Creation)
+### One-Shot Queries (Auto-Notebook Creation)
 
-For quick queries, Louie can automatically create threads:
+For quick queries, Louie can automatically create notebooks:
 
 ```python
 # Pass empty string as thread_id to auto-create
 response = client.add_cell("", "Show me a summary of recent security incidents")
-print(f"Auto-created thread: {response.thread_id}")
+print(f"Auto-created notebook: {response.thread_id}")
 
-# Continue in the same auto-created thread
+# Continue in the same auto-created notebook
 followup = client.add_cell(response.thread_id, "Which incidents were critical?")
 ```
 
 ## Managing Multiple Notebooks
 
-### Listing Your Threads
+### Listing Your Notebooks
 
 ```python
-# Get recent threads (optionally filter by folder)
-threads = client.list_threads(page=1, page_size=10, folder="Investigations/Q4")
+# Get recent notebooks (optionally filter by folder)
+notebooks = client.list_threads(page=1, page_size=10, folder="Investigations/Q4")
 
-for thread in threads:
-    print(f"Thread {thread.id}: {thread.name}")
-    print(f"  Created: {thread.created_at}")
-    print(f"  Updated: {thread.updated_at}")
+for notebook in notebooks:
+    print(f"Notebook {notebook.id}: {notebook.name}")
+    print(f"  Created: {notebook.created_at}")
+    print(f"  Updated: {notebook.updated_at}")
 ```
 
-### Switching Between Threads
+### Switching Between Notebooks
 
 ```python
 # Work on multiple analyses simultaneously
-sales_thread = client.create_thread(name="Sales Analysis")
-security_thread = client.create_thread(name="Security Review")
+sales_nb = client.create_thread(name="Sales Analysis")
+security_nb = client.create_thread(name="Security Review")
 
-# Add queries to different threads
-client.add_cell(sales_thread.id, "Show me revenue trends")
-client.add_cell(security_thread.id, "Analyze recent login failures")
+# Add queries to different notebooks
+client.add_cell(sales_nb.id, "Show me revenue trends")
+client.add_cell(security_nb.id, "Analyze recent login failures")
 
 # Switch back to sales analysis
-client.add_cell(sales_thread.id, "Break down revenue by product category")
+client.add_cell(sales_nb.id, "Break down revenue by product category")
 ```
 
-### Retrieving Thread Information
+### Retrieving Notebook Information
 
 ```python
-# Get details about a specific thread
-thread = client.get_thread("D_thread001")
-print(f"Thread: {thread.name}")
-print(f"ID: {thread.id}")
+# Get details about a specific notebook
+notebook = client.get_thread("D_notebook001")
+print(f"Notebook: {notebook.name}")
+print(f"ID: {notebook.id}")
 
-# Or look up by name (server resolves name -> thread)
-thread = client.get_thread_by_name("Sales Analysis")
+# Or look up by name (server resolves name -> notebook)
+notebook = client.get_thread_by_name("Sales Analysis")
 ```
 
 ## Working with Artifacts
@@ -140,7 +140,7 @@ Notebooks automatically store artifacts (results) from your queries. Here's how 
 ### Text Responses
 
 ```python
-response = client.add_cell(thread.id, "Summarize the key findings")
+response = client.add_cell(notebook.id, "Summarize the key findings")
 
 # Access text content
 for text_elem in response.text_elements:
@@ -152,7 +152,7 @@ for text_elem in response.text_elements:
 ### DataFrames
 
 ```python
-response = client.add_cell(thread.id, "Create a table of top customers by revenue")
+response = client.add_cell(notebook.id, "Create a table of top customers by revenue")
 
 # Access generated DataFrames
 for df_elem in response.dataframe_elements:
@@ -168,7 +168,7 @@ for df_elem in response.dataframe_elements:
 ### Visualizations
 
 ```python
-response = client.add_cell(thread.id, "Create a network graph of customer relationships")
+response = client.add_cell(notebook.id, "Create a network graph of customer relationships")
 
 # Check for generated visualizations
 if response.has_graphs:
@@ -183,7 +183,7 @@ if response.has_graphs:
 Many queries return multiple types of artifacts:
 
 ```python
-response = client.add_cell(thread.id, "Analyze customer churn and create both a summary table and visualization")
+response = client.add_cell(notebook.id, "Analyze customer churn and create both a summary table and visualization")
 
 # Handle all response types
 print("=== Text Analysis ===")
@@ -201,7 +201,7 @@ if response.has_graphs:
 
 ## Best Practices
 
-### Naming Threads Meaningfully
+### Naming Notebooks Meaningfully
 
 ```python
 # Good: Descriptive names
@@ -210,33 +210,33 @@ client.create_thread(name="Security Incident Investigation - Dec 2024")
 
 # Less helpful: Generic names
 client.create_thread(name="Analysis")
-client.create_thread(name="Thread 1")
+client.create_thread(name="Notebook 1")
 ```
 
 ### Building Context Progressively
 
 ```python
 # Start broad, then get specific
-thread = client.create_thread(name="Customer Segmentation")
+notebook = client.create_thread(name="Customer Segmentation")
 
 # Step 1: Load and explore
-client.add_cell(thread.id, "Load customer data and show me an overview")
+client.add_cell(notebook.id, "Load customer data and show me an overview")
 
 # Step 2: Segment  
-client.add_cell(thread.id, "Segment customers by purchase behavior")
+client.add_cell(notebook.id, "Segment customers by purchase behavior")
 
 # Step 3: Analyze
-client.add_cell(thread.id, "Which segment has the highest lifetime value?")
+client.add_cell(notebook.id, "Which segment has the highest lifetime value?")
 
 # Step 4: Actionable insights
-client.add_cell(thread.id, "What marketing strategies would work best for each segment?")
+client.add_cell(notebook.id, "What marketing strategies would work best for each segment?")
 ```
 
 ### Error Handling
 
 ```python
 try:
-    response = client.add_cell(thread.id, "Complex analysis query")
+    response = client.add_cell(notebook.id, "Complex analysis query")
     
     # Check for errors in the response
     if response.has_errors:
@@ -258,37 +258,37 @@ except Exception as e:
 ### Data Exploration Flow
 
 ```python
-thread = client.create_thread(name="Dataset Exploration")
+notebook = client.create_thread(name="Dataset Exploration")
 
 # 1. Overview
-client.add_cell(thread.id, "Load the dataset and give me an overview")
+client.add_cell(notebook.id, "Load the dataset and give me an overview")
 
 # 2. Data quality
-client.add_cell(thread.id, "Check for missing values and data quality issues")
+client.add_cell(notebook.id, "Check for missing values and data quality issues")
 
 # 3. Distributions
-client.add_cell(thread.id, "Show me the distribution of key variables")
+client.add_cell(notebook.id, "Show me the distribution of key variables")
 
 # 4. Correlations
-client.add_cell(thread.id, "What are the strongest correlations in the data?")
+client.add_cell(notebook.id, "What are the strongest correlations in the data?")
 ```
 
 ### Investigation Workflow
 
 ```python
-thread = client.create_thread(name="Security Investigation")
+notebook = client.create_thread(name="Security Investigation")
 
 # 1. Scope the issue
-client.add_cell(thread.id, "Show me all failed login attempts from the last 24 hours")
+client.add_cell(notebook.id, "Show me all failed login attempts from the last 24 hours")
 
 # 2. Pattern analysis
-client.add_cell(thread.id, "Group these by IP address and look for patterns")
+client.add_cell(notebook.id, "Group these by IP address and look for patterns")
 
 # 3. Threat assessment
-client.add_cell(thread.id, "Which IPs show signs of brute force attacks?")
+client.add_cell(notebook.id, "Which IPs show signs of brute force attacks?")
 
 # 4. Impact analysis
-client.add_cell(thread.id, "Were any of these attacks successful?")
+client.add_cell(notebook.id, "Were any of these attacks successful?")
 ```
 
 ## Next Steps
