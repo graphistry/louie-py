@@ -1,4 +1,4 @@
-# LouieAI Python Client
+# Louie.ai Python Client
 
 [![CI](https://github.com/graphistry/louie-py/actions/workflows/ci.yml/badge.svg)](https://github.com/graphistry/louie-py/actions/workflows/ci.yml)
 [![PyPI Version](https://img.shields.io/pypi/v/louieai.svg)](https://pypi.org/project/louieai/)
@@ -46,7 +46,7 @@ pip install louieai
 
 ### Authentication
 
-LouieAI uses PyGraphistry for authentication. You'll need a free account:
+Louie uses PyGraphistry for authentication. You'll need a free account:
 
 1. **Get PyGraphistry credentials** at [hub.graphistry.com](https://hub.graphistry.com) (free signup)
 2. **Set environment variables** or authenticate in code:
@@ -100,7 +100,7 @@ graphistry.register(
     password="password123"  # example password
 )
 
-# Now import and use LouieAI (two options)
+# Now import and use Louie (two options)
 
 # Option 1: New clean import (recommended)
 import louieai
@@ -144,7 +144,7 @@ if clusters_df is not None:
 
 ## Links
 
-- [Louie.ai Platform](https://louie.ai) - Learn about LouieAI
+- [Louie.ai Platform](https://louie.ai) - Learn about Louie
 - [PyGraphistry](https://github.com/graphistry/pygraphistry) - Required for authentication
 - [Support](https://github.com/graphistry/louie-py/issues) - Report issues or get help
 
