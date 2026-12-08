@@ -7,7 +7,7 @@ UserAgent = Literal["API", "Louie"]
 
 
 class BinaryInfo(TypedDict, total=False):
-    """Metadata returned by ``GET /api/chat/{dthread_id}/binary/{element_id}/info``."""
+    """Metadata returned by ``GET /api/chat/{thread_id}/binary/{element_id}/info``."""
 
     id: str
     """Element identifier of the binary artifact."""
