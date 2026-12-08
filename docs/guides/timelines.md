@@ -77,11 +77,7 @@ print(saved["id"], saved["name"])
 
 `share_mode` can be `"Private"`, `"Organization"`, or `"Public"`. Pass
 `org="another-team"` to any method to override the client's `default_org` for
-that request.
-
-> **Note:** `client.timelines.delete(saved["id"])` performs a permanent hard delete
-> (`204 No Content`). In-place `PATCH` updates and soft-delete/restore are not yet
-> available on the server API.
+that request. Call `client.timelines.delete(saved["id"])` to remove a timeline.
 
 See the [Timelines API reference](../api/timelines.md) for generated method signatures
 and clickable entity schemas.

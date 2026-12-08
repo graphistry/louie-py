@@ -18,12 +18,11 @@ See the [Timelines guide](../guides/timelines.md) for task-oriented workflows
 | `get(timeline_id)` | `GET /api/timeline/{timeline_id}` | `Timeline` |
 | `create(gold_shape, *, name=None, source_notebook_id=None, share_mode="Private", folder="Timelines")` | `POST /api/timeline` | `Timeline` (201, symbolic/non-LLM) |
 | `generate(prompt, *, source_notebook_id=None, share_mode="Private", effort=None)` | `POST /api/timeline/generate` | `TimelineManifest` (202, async LLM) |
-| `delete(timeline_id)` | `DELETE /api/timeline/{timeline_id}` | `None` (204, permanent hard delete) |
+| `delete(timeline_id)` | `DELETE /api/timeline/{timeline_id}` | `None` (204) |
 
 - All methods raise `httpx.HTTPStatusError` for unsuccessful responses and URL-encode
   timeline IDs as path segments.
-- `create()` persists a structured `TimelineGoldShape` directly without invoking an LLM;
-  in-place `PATCH` updates and soft-delete/restore are not yet exposed by the server API.
+- `create()` persists a structured `TimelineGoldShape` directly without invoking an LLM.
 
 ## Client Reference
 
