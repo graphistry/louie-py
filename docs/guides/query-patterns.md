@@ -72,17 +72,20 @@ lui(
     },
 )
 
-# Disable all tools for a pure-LLM summary on the priority tier
+# Disable all tools for a fast pure-LLM summary on the priority tier
 lui(
     "Summarize the findings above in 3 bullets",
     options={
         "tools": [],
+        "reasoning_effort": "low",
         "service_tier": "priority",
         "max_tokens": 512,
     },
 )
 ```
 
+- Import `ChatOptions` (`from louieai import ChatOptions`) if you want static type
+  checking and IDE autocomplete for option keys and literals.
 - Tool and agent names must match those enabled in your organization (see
   [Agents Reference](../reference/agents.md)).
 - `options=` applies to text chat only (not file uploads).
