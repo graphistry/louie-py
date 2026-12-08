@@ -70,7 +70,7 @@ link that opens the desktop app; a web server produces a normal https link:
 lui("Analyze customer churn")
 print(lui.url)
 # Desktop: louie://n/<thread-id>
-# Web:     https://den.louie.ai/?dthread=<thread-id>
+# Web:     Shareable link to this notebook (see lui.url)
 ```
 
 To override the deep link — for example when you run a team server on localhost and want
@@ -82,7 +82,7 @@ import louieai
 lui = louieai(server_url="http://127.0.0.1:10013",
               frontend_url="http://localhost:5173")
 lui("Analyze customer churn")
-print(lui.url)  # http://localhost:5173/?dthread=<thread-id>
+print(lui.url)  # Shareable link to this notebook
 ```
 
 ## Environment variables

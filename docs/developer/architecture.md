@@ -1,12 +1,12 @@
 # Architecture Overview
 
-LouieAI is built around a **thread-based conversation system** with specialized agents. The library provides both a notebook-friendly interface and a traditional client API for different use cases.
+Louie.ai is built around a **thread-based conversation system** with specialized agents. The library provides both a notebook-friendly interface and a traditional client API for different use cases.
 
 ## Core Components
 
 ### 1. Thread System
 
-LouieAI maintains conversation **threads** that preserve context across multiple queries:
+Louie maintains conversation **threads** that preserve context across multiple queries:
 
 ```python
 # Traditional client API
@@ -80,7 +80,7 @@ Real-time response streaming in Jupyter notebooks:
 ## Data Flow
 
 ```
-User Query → Agent Selection → LouieAI API → Agent Processing → Structured Response → Element Rendering
+User Query → Agent Selection → Louie API → Agent Processing → Structured Response → Element Rendering
 ```
 
 1. **Input**: Natural language query with optional agent specification
@@ -133,7 +133,7 @@ User Query → Agent Selection → LouieAI API → Agent Processing → Structur
 
 ### Distributed Tracing (OpenTelemetry)
 
-LouieAI automatically propagates W3C `traceparent` headers for distributed tracing:
+Louie automatically propagates W3C `traceparent` headers for distributed tracing:
 
 **With OpenTelemetry configured:**
 ```python

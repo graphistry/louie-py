@@ -1,10 +1,10 @@
 # Basic Authentication
 
-This guide covers the simplest way to authenticate with LouieAI using PyGraphistry.
+This guide covers the simplest way to authenticate with Louie.ai using PyGraphistry.
 
 ## Quick Setup
 
-LouieAI integrates seamlessly with PyGraphistry's authentication system:
+Louie integrates seamlessly with PyGraphistry's authentication system:
 
 ```python
 import graphistry
@@ -43,11 +43,11 @@ response = lui("What insights can you find in my data?")
 print(lui.text)
 ```
 
-That's it! LouieAI will automatically use your PyGraphistry credentials.
+That's it! Louie will automatically use your PyGraphistry credentials.
 
 ## Server Configuration
 
-LouieAI requires both a Graphistry server (for authentication) and a Louie server (for AI queries):
+Louie requires both a Graphistry server (for authentication) and a Louie server (for AI queries):
 
 | Setup | Graphistry Server | Louie Server (`server_url`) |
 |-------|------------------|--------------|
@@ -71,8 +71,8 @@ deep links, and troubleshooting.
 
 When you authenticate with PyGraphistry:
 1. PyGraphistry handles the authentication with your Graphistry server
-2. LouieAI extracts the JWT token from PyGraphistry 
-3. The token is used for all LouieAI API requests
+2. Louie extracts the JWT token from PyGraphistry 
+3. The token is used for all Louie API requests
 4. Tokens are automatically refreshed when needed
 
 ## Advanced Authentication

@@ -1,6 +1,6 @@
 # Publishing Guide
 
-How to publish new releases of the LouieAI Python client to PyPI.
+How to publish new releases of the Louie.ai Python client to PyPI.
 
 ## Quick Release Process
 

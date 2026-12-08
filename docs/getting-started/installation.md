@@ -1,6 +1,6 @@
 # Installation
 
-This guide covers installation options for the LouieAI Python client.
+This guide covers installation options for the Louie.ai Python client.
 
 ## Requirements
 
@@ -37,6 +37,6 @@ pip install git+https://github.com/graphistry/louie-py.git
 
 ## Next Steps
 
-After installation, see the [Quick Start Guide](quick-start.md) to begin using LouieAI.
+After installation, see the [Quick Start Guide](quick-start.md) to begin using Louie.
 
 For authentication setup, see [Authentication](authentication.md).
