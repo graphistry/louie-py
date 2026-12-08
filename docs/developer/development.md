@@ -2,7 +2,7 @@
 
 > **AI Note**: Keep this file under 500 lines for AI assistant readability
 
-This guide covers local development workflows, tools, and conventions for contributing to the LouieAI Python client library.
+This guide covers local development workflows, tools, and conventions for contributing to the Louie.ai Python client library.
 
 ## Quick Start (30 seconds)
 

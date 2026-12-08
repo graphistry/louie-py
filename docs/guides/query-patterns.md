@@ -1,10 +1,10 @@
 # Query Patterns
 
-This guide covers common query patterns for effective use of LouieAI.
+This guide covers common query patterns for effective use of Louie.ai.
 
 ## Basic Query Structure
 
-LouieAI accepts natural language queries that can include:
+Louie accepts natural language queries that can include:
 - Direct questions about your data
 - Analysis requests
 - Visualization instructions

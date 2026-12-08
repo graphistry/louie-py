@@ -1,10 +1,10 @@
 # Authentication Guide
 
-This guide covers all authentication options for LouieAI, from basic setup to advanced multi-tenant configurations.
+This guide covers all authentication options for Louie.ai, from basic setup to advanced multi-tenant configurations.
 
 ## Overview
 
-LouieAI uses PyGraphistry authentication - no separate credentials needed. Servers must be paired:
+Louie uses PyGraphistry authentication - no separate credentials needed. Servers must be paired:
 
 | Graphistry Server | Louie Server (`server_url`) | Usage |
 |------------------|--------------|-------|
@@ -12,7 +12,7 @@ LouieAI uses PyGraphistry authentication - no separate credentials needed. Serve
 | `your-company.graphistry.com` | `https://louie.your-company.com` | Louie Web — enterprise deployment |
 | whatever the desktop app is paired with | `http://127.0.0.1:10013` | Louie Desktop — app running on your machine |
 
-LouieAI automatically extracts JWT tokens from PyGraphistry and refreshes them as needed.
+Louie automatically extracts JWT tokens from PyGraphistry and refreshes them as needed.
 Use `server_url` for the Louie API base and `graphistry_server` for Graphistry auth.
 
 **Web vs Desktop:** `server_url` defaults to `https://den.louie.ai`, so web users can
@@ -87,7 +87,7 @@ lui = louie(
 g = graphistry.client()
 g.register(api=3, username="your_user", password="your_pass")
 
-# Pass it to LouieAI
+# Pass it to Louie
 client = lui.LouieClient(graphistry_client=g)
 ```
 
@@ -303,4 +303,4 @@ endpoint and return-field details.
 
 ## Additional Resources
 
-- [LouieAI API Reference](../api/client.md) - Complete API documentation for LouieClient
+- [Louie API Reference](../api/client.md) - Complete API documentation for LouieClient
