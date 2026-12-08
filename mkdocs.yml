@@ -22,6 +22,7 @@ nav:
     - Authentication Guide: guides/authentication.md
     - Agent Selection: guides/agent-selection.md
     - Skills: guides/skills.md
+    - Incident Timelines: guides/timelines.md
     - Agent Guides:
       - Overview: guides/agents/index.md
       - Database Agents:
@@ -52,6 +53,7 @@ nav:
     - Notebook API: api/notebook.md
     - LouieClient: api/client.md
     - Skills API: api/skills.md
+    - Timelines: api/timelines.md
     - Response Types: api/response-types.md
   - Reference:
     - Agents: reference/agents.md

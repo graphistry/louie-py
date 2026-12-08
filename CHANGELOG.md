@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added a typed Incident Timelines REST client for listing, searching, relating,
+  fetching, creating, generating, and deleting timelines. Includes organization
+  overrides and dedicated API and workflow documentation.
 - Added `LouieClient.skills` methods for skill CRUD, file management, import planning/import,
   and thread activation. Added per-call `skills=` selection to `add_cell`, `lui(...)`, and
   DataFrame, image, and binary uploads. See the [Skills guide](docs/guides/skills.md) and

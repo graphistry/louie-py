@@ -41,6 +41,9 @@ from ._types import (
 )
 from .auth import AuthManager, auto_retry_auth
 
+if TYPE_CHECKING:
+    from ._timelines import TimelinesClient
+
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
@@ -508,6 +511,7 @@ class LouieClient:
         self._streaming_timeout = streaming_timeout
         self._client = httpx.Client(timeout=timeout)
         self._skills_client: SkillsClient | None = None
+        self._timelines_client: TimelinesClient | None = None
 
         if server is not None:
             raise ValueError(
@@ -609,6 +613,15 @@ class LouieClient:
 
             self._skills_client = SkillsClient(self)
         return self._skills_client
+
+    @property
+    def timelines(self) -> TimelinesClient:
+        """REST methods for incident timelines."""
+        if self._timelines_client is None:
+            from ._timelines import TimelinesClient
+
+            self._timelines_client = TimelinesClient(self)
+        return self._timelines_client
 
     def register(self, **kwargs: Any) -> LouieClient:
         """Register authentication credentials (passthrough to graphistry).

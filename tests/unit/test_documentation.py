@@ -121,6 +121,24 @@ def create_test_namespace(client):
     mock_louieai = Mock()
     mock_louieai.LouieClient = Mock(return_value=client)
 
+    # Timeline guide examples share the regular doc runner and never make a request.
+    client.timelines = Mock()
+    client.timelines.generate.return_value = {
+        "id": "timeline-1",
+        "status": "generating",
+    }
+    client.timelines.get.return_value = {
+        "status": "ready",
+        "progress": None,
+    }
+    client.timelines.list.return_value = []
+    client.timelines.search.return_value = []
+    client.timelines.related.return_value = []
+    client.timelines.create.return_value = {
+        "id": "timeline-2",
+        "name": "Morning login review",
+    }
+
     # Create some pre-existing objects that snippets might reference
     thread = client.create_thread(name="Test Thread")
     response = client.add_cell(thread.id, "test query")
@@ -272,6 +290,7 @@ class TestDocumentation:
         "docs/api/client.md",
         "docs/guides/query-patterns.md",
         "docs/guides/examples.md",
+        "docs/guides/timelines.md",
     ],
 )
 def test_documentation_file(doc_file):
