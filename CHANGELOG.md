@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `options=` on `lui(...)` and `LouieClient.add_cell(...)` for per-request chat settings,
+  including model overrides and tool filters. Chat request fields are now sent in a JSON
+  body instead of the URL query string, supporting long prompts without oversized URLs.
+
 ### Documentation
 - Use notebook terminology consistently across public documentation and add regression coverage.
 

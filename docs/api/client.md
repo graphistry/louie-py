@@ -157,6 +157,53 @@ for task-oriented examples.
         - AccountDetails
         - AccountResponse
 
+## Chat Request Options
+
+`LouieClient.add_cell(..., options=...)`, `LouieClient.__call__(..., options=...)`,
+and `lui(..., options=...)` accept an optional `ChatOptions` typed dictionary to
+override model, reasoning, or tool settings for a single text-chat request:
+
+| Key | Type & Allowed Values | Purpose |
+|---|---|---|
+| `model` | `str` (model ID configured on your server) | Override the default model for this request |
+| `reasoning_effort` | `"none" \| "minimal" \| "low" \| "medium" \| "high" \| "xhigh"` | OpenAI / Fireworks reasoning effort (supported levels depend on model) |
+| `anthropic_effort` | `"low" \| "medium" \| "high" \| "max" \| "xhigh"` | Claude 4.5+ output effort (clamped to model maximum) |
+| `extended_thinking_budget` | `int` (`>= 1024`) | Claude 4+ extended thinking token budget |
+| `service_tier` | `"standard" \| "priority"` | Opt into fast/priority tier on supported providers (`"standard"` default) |
+| `temperature` | `float` (`0.0` to `2.0`) | Sampling temperature |
+| `max_tokens` | `int` (`>= 1`) | Maximum output tokens in LLM summaries |
+| `max_cot_turns` | `int` (`>= 1`) | Maximum chain-of-thought turns per run |
+| `tools` | `Sequence[str]` (`[]` disables all tools; omitted allows all) | Allowlist of exact tool/agent names enabled on your server |
+| `tools_exclude` | `Sequence[str]` | Denylist of exact tool/agent names to exclude for this request |
+
+- **Validation:** Unknown keys or out-of-range values are rejected by the server (`422`).
+- **Transport:** `/api/chat/` sends request fields in a JSON POST body, so long prompts
+  do not expand the request URL.
+- **Scope:** Text chat only; passing `options=` with DataFrame, image, or binary upload
+  inputs raises `ValueError`.
+
+See [Per-Request Chat Options](../guides/query-patterns.md#per-request-chat-options) for
+usage examples.
+
+::: louieai._client.LouieClient.add_cell
+    options:
+      heading_level: 3
+      show_root_heading: true
+      show_source: false
+
+::: louieai._types
+    options:
+      heading_level: 3
+      show_root_heading: false
+      show_category_heading: false
+      show_if_no_docstring: true
+      show_bases: false
+      members:
+        - ChatOptions
+        - ReasoningEffort
+        - AnthropicEffort
+        - ServiceTier
+
 ## Response Handling
 
 Responses are automatically parsed and made available through the cursor interface:

@@ -131,7 +131,7 @@ class TestClientCallable:
 
         # Check second call used the thread_id
         second_call_args = mock_client_instance.stream.call_args_list[1]
-        assert second_call_args[1]["params"]["dthread_id"] == "thread_123"
+        assert second_call_args[1]["json"]["dthread_id"] == "thread_123"
 
     @patch("louieai._client.httpx.Client")
     @patch("louieai._client.AuthManager")
@@ -181,7 +181,7 @@ class TestClientCallable:
         # Get the actual instance that was used
         used_client = mock_httpx_class.return_value
         call_args = used_client.stream.call_args
-        assert call_args[1]["params"]["dthread_id"] == "custom_thread"
+        assert call_args[1]["json"]["dthread_id"] == "custom_thread"
 
     @patch("louieai._client.httpx.Client")
     @patch("louieai._client.AuthManager")
@@ -228,7 +228,7 @@ class TestClientCallable:
         # Get the actual instance that was used
         used_client = mock_httpx_class.return_value
         call_args = used_client.stream.call_args
-        assert call_args[1]["params"]["ignore_traces"] == "false"
+        assert call_args[1]["json"]["ignore_traces"] == "false"
 
     @patch("louieai._client.httpx.Client")
     @patch("louieai._client.AuthManager")
@@ -275,7 +275,7 @@ class TestClientCallable:
         # Get the actual instance that was used
         used_client = mock_httpx_class.return_value
         call_args = used_client.stream.call_args
-        assert call_args[1]["params"]["agent"] == "CustomAgent"
+        assert call_args[1]["json"]["agent"] == "CustomAgent"
 
     def test_call_signature_matches_add_cell(self):
         """Test that __call__ signature is compatible with add_cell."""
