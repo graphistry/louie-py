@@ -11,6 +11,7 @@ import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, cast
+from urllib.parse import quote
 
 import httpx
 import pandas as pd
@@ -31,6 +32,7 @@ from ._table_ai import (
 from ._tracing import get_traceparent
 from ._types import (
     AccountResponse,
+    BinaryInfo,
     CapabilitiesResponse,
     ChatOptions,
     ServerVersion,
@@ -69,6 +71,8 @@ class Response:
         *,
         stream_messages: list[dict[str, Any]] | None = None,
         include_reasoning: bool | None = None,
+        client: LouieClient | None = None,
+        org: str | None = None,
     ):
         """Initialize a response.
 
@@ -78,11 +82,15 @@ class Response:
             stream_messages: Ordered raw streaming envelopes when available.
             include_reasoning: Whether structural reasoning was requested. ``None``
                 preserves conservative behavior for manually constructed responses.
+            client: Client used for the request, enabling binary download helpers.
+            org: Organization this response belongs to, for later binary requests.
         """
         self.thread_id = thread_id
         self.elements = elements
         self.stream_messages = list(stream_messages or [])
         self.include_reasoning = include_reasoning
+        self._client = client
+        self.org = org
 
     @staticmethod
     def _element_text(element: dict[str, Any]) -> str:
@@ -348,6 +356,27 @@ class Response:
     def dfs(self) -> list[Any]:
         """Get all DataFrames from the response."""
         return [elem["table"] for elem in self.dataframe_elements if "table" in elem]
+
+    @property
+    def binary_elements(self) -> list[dict[str, Any]]:
+        """Get binary output elements from the response."""
+        return [e for e in self.elements if e.get("type") == "BinaryElement"]
+
+    def get_binary_info(self, element_id: str, *, org: str | None = None) -> BinaryInfo:
+        """Fetch metadata for one binary element in this response's thread."""
+        if self._client is None:
+            raise RuntimeError("This response is not bound to a LouieClient.")
+        return self._client.get_binary_info(
+            self.thread_id, element_id, org=org if org is not None else self.org
+        )
+
+    def download_binary(self, element_id: str, *, org: str | None = None) -> bytes:
+        """Download one binary element from this response's thread."""
+        if self._client is None:
+            raise RuntimeError("This response is not bound to a LouieClient.")
+        return self._client.download_binary(
+            self.thread_id, element_id, org=org if org is not None else self.org
+        )
 
 
 class LouieClient:
@@ -636,6 +665,71 @@ class LouieClient:
             )
             logger.debug("Full error details: ", exc_info=True)
             return None
+
+    @uses_request_org
+    @auto_retry_auth
+    def get_binary_info(
+        self,
+        thread_id: str,
+        element_id: str,
+        *,
+        org: str | None = None,
+    ) -> BinaryInfo:
+        """Get metadata for a binary output element.
+
+        Args:
+            thread_id: Thread containing the binary element.
+            element_id: Binary element ID.
+            org: Organization this request acts in; overrides ``default_org``.
+
+        Returns:
+            Metadata returned by the binary info endpoint.
+        """
+        path = (
+            f"/api/chat/{quote(thread_id, safe='')}/binary/"
+            f"{quote(element_id, safe='')}/info"
+        )
+        response = self._client.get(
+            f"{self.server_url}{path}",
+            headers=self._get_headers(),
+            timeout=self._timeout,
+        )
+        raise_for_status(response)
+        data = response.json()
+        if not isinstance(data, dict):
+            raise RuntimeError("Binary info response was not an object.")
+        return cast(BinaryInfo, data)
+
+    @uses_request_org
+    @auto_retry_auth
+    def download_binary(
+        self,
+        thread_id: str,
+        element_id: str,
+        *,
+        org: str | None = None,
+    ) -> bytes:
+        """Download binary output bytes.
+
+        Args:
+            thread_id: Thread containing the binary element.
+            element_id: Binary element ID.
+            org: Organization this request acts in; overrides ``default_org``.
+
+        Returns:
+            Raw bytes of the binary element.
+        """
+        path = (
+            f"/api/chat/{quote(thread_id, safe='')}/binary/"
+            f"{quote(element_id, safe='')}/download"
+        )
+        response = self._client.get(
+            f"{self.server_url}{path}",
+            headers=self._get_headers(),
+            timeout=self._timeout,
+        )
+        raise_for_status(response)
+        return response.content
 
     def _get_headers(
         self, session_trace_id: str | None = None, traceparent: str | None = None
@@ -996,6 +1090,8 @@ class LouieClient:
             elements=elements,
             stream_messages=parsed.get("stream_messages", []),
             include_reasoning=include_reasoning,
+            client=self,
+            org=self._effective_org(),
         )
 
     @uses_request_org
@@ -1241,6 +1337,8 @@ class LouieClient:
             elements=elements,
             stream_messages=result.get("stream_messages", []),
             include_reasoning=include_reasoning,
+            client=self,
+            org=self._effective_org(),
         )
 
     @uses_request_org
