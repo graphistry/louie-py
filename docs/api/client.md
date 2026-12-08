@@ -4,7 +4,11 @@
 
 ## Overview
 
-The LouieClient is the core class that handles communication with the Louie.ai service. While it's now an internal class (`louieai._client.LouieClient`), you can still access its functionality through the public API.
+`LouieClient` is the core class that handles communication with the Louie.ai service. It can be imported from `louieai` or accessed through the `louie()` cursor.
+
+For skill CRUD, file management, imports, and thread activation, see the
+[Skills API reference](skills.md). Per-call `skills=` selection is also
+available on `add_cell`, the `lui(...)` callable, and upload methods.
 
 ## Creating a Client
 

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added `LouieClient.skills` methods for skill CRUD, file management, import planning/import,
+  and thread activation. Added per-call `skills=` selection to `add_cell`, `lui(...)`, and
+  DataFrame, image, and binary uploads. See the [Skills guide](docs/guides/skills.md) and
+  [Skills API reference](docs/api/skills.md).
 - Binary artifact metadata and byte downloads through `LouieClient`, `Response`, and
   notebook `Cursor`, with organization-scoped authenticated requests.
 - `options=` on `lui(...)` and `LouieClient.add_cell(...)` for per-request chat settings,

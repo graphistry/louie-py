@@ -4,6 +4,7 @@ import html
 import logging
 import sys
 from collections import deque
+from collections.abc import Sequence
 from typing import Any
 
 import pandas as pd
@@ -847,6 +848,7 @@ class Cursor:
         traces: bool | None = None,
         include_reasoning: bool | None = None,
         share_mode: ShareMode | None = None,
+        skills: Sequence[str] | None = None,
         org: str | None = None,
         options: ChatOptions | None = None,
         **kwargs: Any,
@@ -867,6 +869,7 @@ class Cursor:
                 - "Private": Only you can see it
                 - "Organization": Visible to your organization
                 - "Public": Publicly accessible
+            skills: Skill references to select for this query or upload.
             org: Organization slug this query acts in; overrides the client's
                 ``default_org``. A thread belongs to one organization, so a query
                 in another organization than the current thread's starts a new
@@ -1061,6 +1064,7 @@ class Cursor:
 
         # Determine share_mode setting
         use_share_mode = share_mode if share_mode is not None else self._share_mode
+        skills_kwargs: dict[str, Any] = {"skills": skills} if skills is not None else {}
 
         # Build parameters
         params = {"prompt": actual_prompt, "thread_id": self._current_thread, **kwargs}
@@ -1092,6 +1096,7 @@ class Cursor:
                     format=kwargs.get("format", "parquet"),
                     parsing_options=kwargs.get("parsing_options"),
                     session_trace_id=self._trace_id,
+                    **skills_kwargs,
                 )
             elif actual_image is not None:
                 # Use upload_image for image queries
@@ -1107,6 +1112,7 @@ class Cursor:
                     folder=self._folder,
                     filename=kwargs.get("filename"),
                     session_trace_id=self._trace_id,
+                    **skills_kwargs,
                 )
             elif actual_binary is not None:
                 # Use upload_binary for binary file queries
@@ -1122,6 +1128,7 @@ class Cursor:
                     folder=self._folder,
                     filename=kwargs.get("filename"),
                     session_trace_id=self._trace_id,
+                    **skills_kwargs,
                 )
             elif self._in_jupyter() and self._last_display_id is None:
                 # Use streaming display for better UX (non-DataFrame queries)
@@ -1140,6 +1147,7 @@ class Cursor:
                     folder=self._folder,
                     session_trace_id=self._trace_id,
                     options=options,
+                    **skills_kwargs,
                 )
 
                 # Create Response object from streaming result
@@ -1167,6 +1175,7 @@ class Cursor:
                     user_agent=self._user_agent,
                     session_trace_id=self._trace_id,
                     options=options,
+                    **skills_kwargs,
                 )
 
             # Update thread ID in case it was created
