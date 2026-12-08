@@ -1,6 +1,6 @@
 # Examples
 
-This page demonstrates common usage patterns for both the notebook-friendly API and the traditional LouieAI Python client.
+This page demonstrates common usage patterns for both the notebook-friendly API and the traditional Louie.ai Python client.
 
 ## Basic Query
 
@@ -247,7 +247,7 @@ response3 = client.add_cell(thread_id, "Which IP addresses triggered these error
 
 ## Creating Visualizations
 
-LouieAI can create graph visualizations using Graphistry:
+Louie can create graph visualizations using Graphistry:
 
 ```python
 # Request a network visualization
@@ -300,7 +300,7 @@ except Exception as e:
 
 ## Using with Existing Graphistry Workflows
 
-Integrate LouieAI with your existing Graphistry visualizations:
+Integrate Louie with your existing Graphistry visualizations:
 
 ```python
 import pandas as pd
@@ -316,7 +316,7 @@ df = pd.DataFrame({
 # Create a Graphistry object
 g = graphistry.edges(df, 'source', 'target')
 
-# Pass it to LouieAI
+# Pass it to Louie
 client = lui.LouieClient(graphistry_client=g)
 response = client.add_cell("", "What patterns do you see in this network?")
 ```
@@ -434,5 +434,5 @@ For hands-on examples, check out our example notebooks:
 
 - Check out the [API Reference](../api/index.md) for detailed documentation
 - Learn about [Query Patterns](query-patterns.md) for advanced usage
-- Explore the [Architecture](../developer/architecture.md) to understand how LouieAI works
+- Explore the [Architecture](../developer/architecture.md) to understand how Louie works
 - Try the [Notebook API Reference](../api/notebook.md) for the complete notebook interface

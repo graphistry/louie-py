@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fetching, creating, generating, and deleting timelines. Includes organization
   overrides and dedicated API and workflow documentation.
 
+### Documentation
+- Use notebook terminology consistently across public documentation and add regression coverage.
+
 ## [0.10.1] - 2026-12-05
 
 ### Changed
@@ -247,14 +250,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-04-10
 
 ### Added
-- **Streaming protocol compat**: Type-discriminated NDJSON message routing for `StreamingApiMessageRunUpdate`, `StreamingApiMessageTrace`, and other new server message types (graphistry/graphistrygpt#2628). Falls back to legacy `payload`-presence check for old servers.
+- **Streaming protocol compat**: Type-discriminated NDJSON message routing for `StreamingApiMessageRunUpdate`, `StreamingApiMessageTrace`, and other new server message types (server compatibility update). Falls back to legacy `payload`-presence check for old servers.
 
 ### Changed
 - `_parse_jsonl_response()` now routes on `data.get("type")` first, with `isinstance(elem, dict)` guard for Trace array payloads.
 
 ### Server compatibility
 - **Louie >= 0.14.x (develop)**: Works via legacy fallback (no `type` field)
-- **Louie with graphistry/graphistrygpt#2628**: Works via type-discriminated routing
+- **Louie with server compatibility update Works via type-discriminated routing
 
 ## [0.7.1] - 2026-01-25
 

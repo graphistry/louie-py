@@ -1,6 +1,6 @@
 # Agent Reference
 
-This reference provides technical details about all available LouieAI agents.
+This reference provides technical details about all available Louie.ai agents.
 
 ## Database Agents
 

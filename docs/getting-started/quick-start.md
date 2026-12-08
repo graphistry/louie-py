@@ -1,10 +1,10 @@
 # Quick Start Guide
 
-Get up and running with LouieAI in minutes using the notebook-friendly API.
+Get up and running with Louie.ai in minutes using the notebook-friendly API.
 
-## 1. Install LouieAI
+## 1. Install Louie
 
-See the [Installation Guide](installation.md) if you haven't installed LouieAI yet.
+See the [Installation Guide](installation.md) if you haven't installed Louie yet.
 
 ## 2. Set Up Authentication
 
@@ -17,7 +17,7 @@ export GRAPHISTRY_PASSWORD=your_password
 
 For other authentication methods, see the [Authentication Guide](authentication.md).
 
-## 3. Start Using LouieAI
+## 3. Start Using Louie
 
 ```python
 from louieai.notebook import lui
@@ -35,7 +35,7 @@ lui("Can you create a visualization of the top 10 products?")
 
 ## Working with Data
 
-### Getting Data from LouieAI
+### Getting Data from Louie
 
 ```python
 # Generate some data
