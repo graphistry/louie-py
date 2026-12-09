@@ -1542,15 +1542,11 @@ class Cursor:
             ]:
                 return True
 
-        # Check for bytes (could be image data)
-        if isinstance(obj, bytes) and (
-            obj.startswith(b"\x89PNG")
-            or obj.startswith(b"\xff\xd8\xff")
-            or obj.startswith(b"GIF8")
-            or obj.startswith(b"BM")
-            or (obj.startswith(b"RIFF") and b"WEBP" in obj[:20])
-        ):
-            return True
+        # Use the upload path's image-signature check for bytes.
+        if isinstance(obj, bytes):
+            from .._upload import UploadClient
+
+            return UploadClient._sniff_image(obj) is not None
 
         # Check for file-like objects with image names
         if hasattr(obj, "read") and hasattr(obj, "name"):
