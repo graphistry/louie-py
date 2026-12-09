@@ -21,7 +21,7 @@ How to publish new releases of the Louie.ai Python client to PyPI.
 
 ### 2. Automated Publishing
 
-The `.github/workflows/publish.yml` workflow (triggered on `release: [published]` or manual `workflow_dispatch`):
+The `.github/workflows/publish.yml` workflow (triggered on `release: [published]` for tags starting with `v`, or manual `workflow_dispatch`; releases with other tags, such as PR screenshot asset releases, publish nothing):
 - Builds sdist and wheel using `setuptools_scm` versioning (from the `vX.Y.Z` git tag)
 - Screens both archives with `python scripts/ci/check_sdist.py dist/*.tar.gz dist/*.whl` (`detect-secrets` + artifact hygiene)
 - Publishes to TestPyPI first, then publishes to PyPI using OIDC trusted publishing (no manual PyPI tokens)

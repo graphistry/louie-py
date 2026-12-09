@@ -7,6 +7,11 @@ on:
 
 jobs:
   test-publish:
+    # Only version tags publish. Other releases (for example PR screenshot
+    # asset releases) skip both jobs; `publish` depends on this one.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     permissions:
       id-token: write  # Required for trusted publishing
