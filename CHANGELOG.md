@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   but not at offset 8 now raise `ValueError` instead of being sent as an image upload.
   Valid PNG, JPEG, GIF, BMP, and WebP bytes are unaffected (#63).
 
+### Internal
+- DataFrame uploads now share the image and binary upload path. The DataFrame is
+  serialized once, and an expired-token retry resends the same bytes (#61).
+
 ## [0.11.0] - 2026-12-08
 
 ### Added
