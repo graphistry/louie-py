@@ -32,8 +32,7 @@ class TestCursorImageHandling:
         assert cursor._is_image_input(jpeg_bytes)
         assert not cursor._is_image_input(pdf_bytes)
 
-        # Test PIL Image detection (skip since PIL is optional and complex to mock)
-        # PIL.Image detection is tested implicitly in integration tests
+        # PIL.Image detection is covered in test_cursor_image_sniffing.py.
 
         # Test None and invalid types
         assert not cursor._is_image_input(None)

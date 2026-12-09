@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Valid PNG, JPEG, GIF, BMP, and WebP bytes are unaffected (#63).
 
 ### Internal
+- `lui()` now detects binary bytes with the same signature check as
+  `upload_binary`; results are unchanged (#87).
 - DataFrame uploads now share the image and binary upload path. The DataFrame is
   serialized once, and an expired-token retry resends the same bytes (#61).
 

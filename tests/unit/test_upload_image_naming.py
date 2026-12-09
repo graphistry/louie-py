@@ -84,6 +84,17 @@ class TestNamelessStream:
         upload_client._serialize_image(stream)
         assert stream.tell() == 0
 
+    def test_webp_marker_requires_offset_eight_and_full_signature(self):
+        valid = b"RIFF\x00\x00\x00\x00WEBP" + b"\x00" * 8
+        offset_seven = b"RIFF\x00\x00\x00WEBP" + b"\x00" * 8
+        offset_nine = b"RIFF\x00\x00\x00\x00\x00WEBP" + b"\x00" * 8
+        short = b"RIFF\x00\x00\x00\x00WEB"
+
+        assert UploadClient._sniff_image(valid) == ("webp", "image/webp")
+        assert UploadClient._sniff_image(offset_seven) is None
+        assert UploadClient._sniff_image(offset_nine) is None
+        assert UploadClient._sniff_image(short) is None
+
 
 class TestDerivedName:
     """A derived name keeps an image extension; otherwise the signature picks one."""
@@ -190,20 +201,30 @@ class TestExplicitFilename:
         )
         assert (filename, content_type) == ("chart-q3.png", "image/png")
 
-    def test_kept_even_without_image_extension(self, upload_client):
+    @pytest.mark.parametrize(
+        ("data", "expected_content_type"),
+        [(PNG, "image/png"), (JPEG, "image/jpeg"), (GIF, "image/gif")],
+        ids=["png", "jpeg", "gif"],
+    )
+    def test_kept_even_without_image_extension(
+        self, upload_client, data, expected_content_type
+    ):
         """Verbatim, like upload_binary.
 
         The upload_image docstring asks callers to include an extension.
         """
-        _, filename, content_type = upload_client._serialize_image(PNG, "capture")
+        _, filename, content_type = upload_client._serialize_image(data, "capture")
         assert filename == "capture"
-        assert content_type == "image/png"  # type still from the signature
+        assert content_type == expected_content_type
 
     def test_pil_image_honors_filename(self, upload_client):
         Image = pytest.importorskip("PIL.Image")
         img = Image.new("RGB", (2, 2))
-        _, filename, content_type = upload_client._serialize_image(img, "tiny.png")
-        assert (filename, content_type) == ("tiny.png", "image/png")
+        payload, filename, content_type = upload_client._serialize_image(
+            img, "tiny.jpg"
+        )
+        assert (filename, content_type) == ("tiny.jpg", "image/png")
+        assert payload.startswith(PNG[:8])
         _, filename, _ = upload_client._serialize_image(img)
         assert filename == "image.png"
 
@@ -211,12 +232,29 @@ class TestExplicitFilename:
         Image = pytest.importorskip("PIL.Image")
         img = Image.new("RGB", (2, 2))
         img.format = "JPEG"
-        _, filename, content_type = upload_client._serialize_image(img)
+        payload, filename, content_type = upload_client._serialize_image(img)
         assert (filename, content_type) == ("image.jpg", "image/jpeg")
+        assert payload.startswith(JPEG[:3])
+
+    def test_pil_jpeg_uses_jpeg_bytes_with_given_filename(self, upload_client):
+        Image = pytest.importorskip("PIL.Image")
+        img = Image.new("RGB", (2, 2))
+        img.format = "JPEG"
+        payload, filename, content_type = upload_client._serialize_image(img, "x.png")
+        assert (filename, content_type) == ("x.png", "image/jpeg")
+        assert payload.startswith(JPEG[:3])
 
     def test_kept_when_signature_unknown(self, upload_client):
         _, filename, content_type = upload_client._serialize_image(UNKNOWN, "x.dat")
         assert (filename, content_type) == ("x.dat", "application/octet-stream")
+
+    def test_unknown_bytes_use_given_filename_over_local_name(self, upload_client):
+        stream = io.BytesIO(UNKNOWN)
+        stream.name = "/h/local.bin"
+        assert upload_client._serialize_image(stream, "x.dat")[1:] == (
+            "x.dat",
+            "application/octet-stream",
+        )
 
     def test_overrides_path_name(self, upload_client, tmp_path):
         p = tmp_path / "capture.bin"
