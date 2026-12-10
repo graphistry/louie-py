@@ -43,7 +43,6 @@ class UploadClient:
         """Parent client's auth manager, which ``@auto_retry_auth`` refreshes."""
         return self._client.auth_manager
 
-    @auto_retry_auth
     def upload_dataframe(
         self,
         prompt: str,
@@ -119,130 +118,47 @@ class UploadClient:
             ...     thread_id=response.thread_id
             ... )
         """
-        # Get headers with auth and tracing
-        headers = self._client._get_headers(session_trace_id=session_trace_id)
-
         # Serialize DataFrame to specified format
         file_data, filename, content_type = self._serialize_dataframe(df, format)
 
-        # Prepare form data
-        files = [("files", (filename, file_data, content_type))]
-
-        data = {
-            "query": prompt,
-            "agent": agent,
-            "ignore_traces": str(not traces).lower(),
-            "include_reasoning": str(include_reasoning).lower(),
-            "share_mode": share_mode,
-        }
-        if skills is not None:
-            data["skills"] = json.dumps(list(skills))
-
-        # Add optional fields
-        if thread_id:
-            data["dthread_id"] = thread_id
-        else:
-            if name:
-                data["name"] = name
-            if folder:
-                data["folder"] = folder
-
+        # DataFrame-only form fields are merged by the shared file transport.
+        extra_data: dict[str, Any] = {}
         # Add parsing options if provided
         if parsing_options:
             # For single file, wrap in array
-            data["parsing_options"] = json.dumps([parsing_options])
+            extra_data["parsing_options"] = json.dumps([parsing_options])
         else:
             # Use default parsing options based on format
             default_options = self._get_default_parsing_options(format)
             if default_options:
-                data["parsing_options"] = json.dumps([default_options])
+                extra_data["parsing_options"] = json.dumps([default_options])
 
         # Table AI overrides (optional)
-        data.update(normalize_table_ai_overrides(table_ai_overrides))
+        extra_data.update(normalize_table_ai_overrides(table_ai_overrides))
         legacy_params = collect_table_ai_kwargs(legacy_overrides)
         if legacy_overrides:
             unexpected = ", ".join(sorted(legacy_overrides))
             raise TypeError(
                 f"upload_dataframe() got unexpected keyword argument(s): {unexpected}"
             )
-        data.update(legacy_params)
+        extra_data.update(legacy_params)
 
-        # Make upload request with streaming response
-        response_text = ""
-        lines_received = 0
-        start_time = time.time()
-
-        # Use configured timeouts
-        stream_client = httpx.Client(
-            timeout=httpx.Timeout(
-                self._client._timeout,  # Overall timeout
-                read=self._client._streaming_timeout,  # Per-chunk timeout
-            )
-        )
-
-        with (
-            stream_client,
-            stream_client.stream(
-                "POST",
-                f"{self._client.server_url}/api/chat_upload/",
-                headers=headers,
-                data=data,
-                files=files,
-            ) as response,
-        ):
-            raise_for_status(response)
-
-            # Collect streaming lines
-            last_activity = start_time
-            try:
-                for line in response.iter_lines():
-                    if line:
-                        response_text += line + "\n"
-                        lines_received += 1
-                        last_activity = time.time()
-
-                    # Check for timeout
-                    time_since_activity = time.time() - last_activity
-                    if time_since_activity > self._client._streaming_timeout:
-                        logger.warning(
-                            f"Streaming timeout after {time_since_activity:.1f}s "
-                            f"of inactivity. Received {lines_received} lines."
-                        )
-                        break
-
-            except httpx.ReadTimeout:
-                elapsed = time.time() - start_time
-                if lines_received > 0:
-                    logger.info(
-                        f"Stream ended after {elapsed:.1f}s with {lines_received} lines"
-                    )
-                else:
-                    raise
-
-        # Parse response and create Response object
-        parsed = self._client._parse_jsonl_response(response_text)
-
-        from ._client import Response
-
-        dthread_id = parsed.get("dthread_id") or ""
-        elements = parsed.get("elements", [])
-        if dthread_id:
-            attach_fn = getattr(self._client, "_attach_dataframes", None)
-            used_fallback = True
-            if callable(attach_fn):
-                attach_fn(dthread_id, elements)
-                module_name = getattr(attach_fn, "__module__", "")
-                used_fallback = module_name.startswith("unittest.mock")
-            if used_fallback:
-                self._fallback_attach_dataframes(dthread_id, elements)
-
-        return Response(
-            thread_id=dthread_id,
-            elements=elements,
-            stream_messages=parsed.get("stream_messages", []),
+        return self._send_file(
+            prompt,
+            file_data,
+            filename,
+            content_type,
+            thread_id,
+            agent=agent,
+            traces=traces,
             include_reasoning=include_reasoning,
-            client=self._client,
-            org=self._client._effective_org(),
+            share_mode=share_mode,
+            name=name,
+            folder=folder,
+            skills=skills,
+            session_trace_id=session_trace_id,
+            extra_data=extra_data,
+            attach_dataframes=True,
         )
 
     def _serialize_dataframe(
@@ -427,6 +343,7 @@ class UploadClient:
             folder=folder,
             skills=skills,
             session_trace_id=session_trace_id,
+            attach_dataframes=False,
         )
 
     @auto_retry_auth
@@ -446,14 +363,21 @@ class UploadClient:
         folder: str | None,
         skills: Sequence[str] | None,
         session_trace_id: str | None,
+        attach_dataframes: bool,
+        extra_data: Mapping[str, Any] | None = None,
     ) -> Response:
-        """POST serialized file bytes to the upload API and parse the stream.
+        """Send serialized file bytes and parse the upload stream.
 
-        Shared by ``upload_image`` and ``upload_binary``. ``auto_retry_auth``
-        re-runs this whole method with fresh headers, resending the same
-        already-serialized bytes.
+        ``extra_data`` adds upload-specific form fields after the common fields.
+        With ``attach_dataframes=True``, tables attach through the client
+        hydrator and a null thread ID becomes "". With
+        ``attach_dataframes=False``, recognized tables attach inline and a null
+        thread ID remains None. Both settings attach tables.
+
+        An expired-token retry re-runs this method, so each attempt fetches headers
+        and sends the same bytes.
         """
-        # Get headers with auth and tracing (fresh on each retry)
+        # Get auth and tracing headers once per attempt.
         headers = self._client._get_headers(session_trace_id=session_trace_id)
 
         # Prepare form data
@@ -477,6 +401,8 @@ class UploadClient:
                 data["name"] = name
             if folder:
                 data["folder"] = folder
+        if extra_data:
+            data.update(extra_data)
 
         # Make upload request with streaming response
         response_text = ""
@@ -532,23 +458,37 @@ class UploadClient:
 
         # Parse response and create Response object
         parsed = self._client._parse_jsonl_response(response_text)
+        elements = parsed.get("elements", [])
 
-        # Fetch any dataframes that were returned
-        if parsed.get("dthread_id"):
-            for elem in parsed.get("elements", []):
-                if elem.get("type") in ["DfElement", "df"] and elem.get("id"):
-                    # Fetch the actual dataframe
-                    fetched_df = self._client._fetch_dataframe_arrow(
-                        parsed["dthread_id"], elem["id"]
-                    )
-                    if fetched_df is not None:
-                        elem["table"] = fetched_df
+        # DataFrame uploads use the client's richer hydrator. Image and binary
+        # uploads attach recognized dataframe elements inline.
+        if attach_dataframes:
+            dthread_id = parsed.get("dthread_id") or ""
+            if dthread_id:
+                attach_fn = getattr(self._client, "_attach_dataframes", None)
+                used_fallback = True
+                if callable(attach_fn):
+                    attach_fn(dthread_id, elements)
+                    module_name = getattr(attach_fn, "__module__", "")
+                    used_fallback = module_name.startswith("unittest.mock")
+                if used_fallback:
+                    self._fallback_attach_dataframes(dthread_id, elements)
+        else:
+            dthread_id = parsed.get("dthread_id", "")
+            if dthread_id:
+                for elem in elements:
+                    if elem.get("type") in ["DfElement", "df"] and elem.get("id"):
+                        fetched_df = self._client._fetch_dataframe_arrow(
+                            dthread_id, elem["id"]
+                        )
+                        if fetched_df is not None:
+                            elem["table"] = fetched_df
 
         from ._client import Response
 
         return Response(
-            thread_id=parsed.get("dthread_id", ""),
-            elements=parsed.get("elements", []),
+            thread_id=dthread_id,
+            elements=elements,
             stream_messages=parsed.get("stream_messages", []),
             include_reasoning=include_reasoning,
             client=self._client,
@@ -739,6 +679,7 @@ class UploadClient:
             folder=folder,
             skills=skills,
             session_trace_id=session_trace_id,
+            attach_dataframes=False,
         )
 
     @staticmethod
