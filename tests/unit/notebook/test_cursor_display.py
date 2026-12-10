@@ -1,7 +1,10 @@
 """Test cursor display functionality in notebooks."""
 
 import sys
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, call, patch
+
+import pandas as pd
+import pytest
 
 from louieai._client import Response
 from louieai.notebook.cursor import Cursor
@@ -117,8 +120,6 @@ class TestCursorDisplay:
         cursor = Cursor(client=MagicMock())
 
         # Add response with dataframe
-        import pandas as pd
-
         test_df = pd.DataFrame({"col": [1, 2, 3]})
         mock_response = Response(
             thread_id="test-thread",
@@ -135,67 +136,226 @@ class TestCursorDisplay:
         assert "dataframe(s) - access with" in html
         assert "lui.df" in html
 
-    @patch("louieai.notebook.cursor.Cursor._in_jupyter")
-    def test_display_called_in_jupyter(self, mock_in_jupyter):
-        """Test that _display is called when in Jupyter."""
-        mock_in_jupyter.return_value = True
-
-        # Mock IPython display
+    @pytest.mark.parametrize(
+        ("upload_kind", "upload_input"),
+        [
+            ("dataframe", pd.DataFrame({"col": [1]})),
+            ("image", "chart.png"),
+            ("binary", "report.pdf"),
+        ],
+        ids=["dataframe", "image", "binary"],
+    )
+    @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
+    def test_fresh_cursor_displays_each_upload_once(
+        self, _mock_in_jupyter, upload_kind, upload_input
+    ):
+        """Fresh cursors render upload responses through the response renderer."""
         mock_display = MagicMock()
-        mock_markdown = MagicMock()
+        html_object = object()
+        mock_html = MagicMock(return_value=html_object)
+        response = Response(
+            thread_id="test-thread",
+            elements=[{"type": "TextElement", "content": f"{upload_kind} result"}],
+        )
+        client = MagicMock()
+        client.upload_dataframe.return_value = response
+        client.upload_image.return_value = response
+        client.upload_binary.return_value = response
 
         with (
             patch.dict(
                 sys.modules,
-                {
-                    "IPython.display": MagicMock(
-                        display=mock_display, Markdown=mock_markdown
-                    )
-                },
+                {"IPython.display": MagicMock(HTML=mock_html, display=mock_display)},
             ),
-            patch("louieai.notebook.streaming.stream_response") as mock_stream,
+            patch(
+                "louieai.notebook.cursor._render_response_html",
+                return_value=f"<div>{upload_kind} result</div>",
+            ) as render_response,
         ):
-            # Mock streaming response
-            mock_stream.return_value = {
-                "dthread_id": "test-thread",
-                "elements": [{"type": "TextElement", "content": "Response text"}],
-            }
+            cursor = Cursor(client=client)
+            cursor("analyze", upload_input)
 
-            # Create cursor and make query
-            mock_client = MagicMock()
-            mock_response = Response(
-                thread_id="test-thread",
-                elements=[{"type": "TextElement", "content": "Response text"}],
-            )
-            mock_client.add_cell.return_value = mock_response
-
-            cursor = Cursor(client=mock_client)
-            # Set _last_display_id to simulate update scenario (not streaming)
-            cursor._last_display_id = "existing_display"
-            cursor("test query")
-
-            # Display should have been called
-            mock_markdown.assert_called_with("Response text")
-            mock_display.assert_called()
-
-    @patch("louieai.notebook.cursor.Cursor._in_jupyter")
-    def test_display_not_called_outside_jupyter(self, mock_in_jupyter):
-        """Test that _display is not called outside Jupyter."""
-        mock_in_jupyter.return_value = False
-
-        # Create cursor and make query
-        mock_client = MagicMock()
-        mock_response = Response(
-            thread_id="test-thread",
-            elements=[{"type": "TextElement", "content": "Response text"}],
+        upload_method = getattr(client, f"upload_{upload_kind}")
+        upload_method.assert_called_once()
+        render_response.assert_called_once_with(response, client)
+        mock_html.assert_called_once_with(f"<div>{upload_kind} result</div>")
+        mock_display.assert_called_once_with(html_object, display_id=ANY)
+        assert mock_display.call_args.kwargs["display_id"].startswith(
+            "louie_response_test-thread_"
         )
-        mock_client.add_cell.return_value = mock_response
 
-        cursor = Cursor(client=mock_client)
+    @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
+    def test_fresh_text_query_streams_once_without_response_display(
+        self, _mock_in_jupyter
+    ):
+        """A fresh text query uses streaming and does not render a second copy."""
+        client = MagicMock()
+        cursor = Cursor(client=client)
+        with (
+            patch("louieai.notebook.streaming.stream_response") as stream_response,
+            patch.object(cursor, "_display") as display_response,
+        ):
+            stream_response.return_value = {
+                "dthread_id": "test-thread",
+                "elements": [{"type": "TextElement", "content": "streamed"}],
+            }
+            cursor("first query")
 
-        # Should not raise even without IPython
-        result = cursor("test query")
-        assert result is cursor
+        stream_response.assert_called_once()
+        display_response.assert_not_called()
+
+    @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
+    def test_text_queries_stream_around_multiple_uploads(self, _mock_in_jupyter):
+        """Two texts stream, two uploads render, then a final text streams."""
+        client = MagicMock()
+        image_response = Response(
+            thread_id="test-thread",
+            elements=[{"type": "TextElement", "content": "image result"}],
+        )
+        binary_response = Response(
+            thread_id="test-thread",
+            elements=[{"type": "TextElement", "content": "binary result"}],
+        )
+        client.upload_image.return_value = image_response
+        client.upload_binary.return_value = binary_response
+        cursor = Cursor(client=client)
+        mock_display = MagicMock()
+        html_objects = [object(), object()]
+        mock_html = MagicMock(side_effect=html_objects)
+        with (
+            patch.dict(
+                sys.modules,
+                {"IPython.display": MagicMock(HTML=mock_html, display=mock_display)},
+            ),
+            patch(
+                "louieai.notebook.cursor._render_response_html",
+                side_effect=["<div>image result</div>", "<div>binary result</div>"],
+            ) as render_response,
+            patch("louieai.notebook.streaming.stream_response") as stream_response,
+            patch.object(cursor, "_display", wraps=cursor._display) as display_response,
+        ):
+            stream_response.return_value = {
+                "dthread_id": "test-thread",
+                "elements": [{"type": "TextElement", "content": "streamed"}],
+            }
+            cursor("first query")
+            cursor("second query")
+            cursor("image upload", "chart.png")
+            cursor("binary upload", "report.pdf")
+            cursor("last query")
+
+        assert [
+            stream_call.kwargs["prompt"]
+            for stream_call in stream_response.call_args_list
+        ] == [
+            "first query",
+            "second query",
+            "last query",
+        ]
+        assert display_response.call_args_list == [
+            call(image_response),
+            call(binary_response),
+        ]
+        assert render_response.call_args_list == [
+            call(image_response, client),
+            call(binary_response, client),
+        ]
+        assert mock_html.call_args_list == [
+            call("<div>image result</div>"),
+            call("<div>binary result</div>"),
+        ]
+        assert mock_display.call_args_list == [
+            call(html_objects[0], display_id=ANY),
+            call(html_objects[1], display_id=ANY),
+        ]
+
+    @pytest.mark.parametrize(
+        ("upload_kind", "upload_input"),
+        [
+            (None, None),
+            ("dataframe", pd.DataFrame({"col": [1]})),
+            ("image", "chart.png"),
+            ("binary", "report.pdf"),
+        ],
+        ids=["text", "dataframe", "image", "binary"],
+    )
+    @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
+    def test_display_false_suppresses_text_and_upload_output(
+        self, _mock_in_jupyter, upload_kind, upload_input
+    ):
+        """display=False routes text away from streaming and suppresses uploads."""
+        client = MagicMock()
+        response = Response(
+            thread_id="test-thread",
+            elements=[{"type": "TextElement", "content": "hidden"}],
+        )
+        client.upload_dataframe.return_value = response
+        client.upload_image.return_value = response
+        client.upload_binary.return_value = response
+        cursor = Cursor(client=client)
+        with (
+            patch("louieai.notebook.streaming.stream_response") as stream_response,
+            patch.object(cursor, "_display") as display_response,
+        ):
+            if upload_kind is not None:
+                cursor("hidden", upload_input, display=False)
+            else:
+                cursor("hidden", display=False)
+
+            stream_response.assert_not_called()
+            display_response.assert_not_called()
+            if upload_kind is None:
+                client.add_cell.assert_called_once()
+            else:
+                getattr(client, f"upload_{upload_kind}").assert_called_once()
+
+            stream_response.reset_mock()
+            display_response.reset_mock()
+            cursor("visible query")
+
+            stream_response.assert_called_once()
+            assert stream_response.call_args.kwargs["prompt"] == "visible query"
+            display_response.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("upload_kind", "upload_input"),
+        [
+            (None, None),
+            ("dataframe", pd.DataFrame({"col": [1]})),
+            ("image", "chart.png"),
+            ("binary", "report.pdf"),
+        ],
+        ids=["text", "dataframe", "image", "binary"],
+    )
+    @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=False)
+    def test_outside_jupyter_never_displays_text_or_upload(
+        self, _mock_in_jupyter, upload_kind, upload_input
+    ):
+        """Text and upload responses remain undisplayed outside Jupyter."""
+        client = MagicMock()
+        response = Response(
+            thread_id="test-thread",
+            elements=[{"type": "TextElement", "content": "result"}],
+        )
+        client.upload_dataframe.return_value = response
+        client.upload_image.return_value = response
+        client.upload_binary.return_value = response
+        cursor = Cursor(client=client)
+        with (
+            patch("louieai.notebook.streaming.stream_response") as stream_response,
+            patch.object(cursor, "_display") as display_response,
+        ):
+            if upload_kind is not None:
+                cursor("analyze", upload_input)
+            else:
+                cursor("query")
+
+        stream_response.assert_not_called()
+        display_response.assert_not_called()
+        if upload_kind is None:
+            client.add_cell.assert_called_once()
+        else:
+            getattr(client, f"upload_{upload_kind}").assert_called_once()
 
     def test_display_handles_missing_ipython(self):
         """Test that missing IPython doesn't break display."""
@@ -222,8 +382,6 @@ class TestCursorDisplay:
         """Test that cursor properties work after calling."""
         mock_client = MagicMock()
         mock_client.server_url = "https://den.louie.ai"
-        import pandas as pd
-
         test_df = pd.DataFrame({"data": [1, 2, 3]})
         mock_response = Response(
             thread_id="test-thread-123",
