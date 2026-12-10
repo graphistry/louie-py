@@ -497,7 +497,10 @@ class UploadClient:
 
     @staticmethod
     def _sniff_image(data: bytes) -> tuple[str, str] | None:
-        """Return ``(extension, mime_type)`` from the file signature, or None."""
+        """Return ``(extension, mime_type)`` from the file signature, or None.
+
+        lui() byte routing depends on this check.
+        """
         if data.startswith(b"\x89PNG"):
             return "png", "image/png"
         if data.startswith(b"\xff\xd8\xff"):
@@ -684,7 +687,10 @@ class UploadClient:
 
     @staticmethod
     def _sniff_binary(data: bytes) -> tuple[str, str, str] | None:
-        """Return ``(default_stem, extension, mime_type)`` from signature, or None."""
+        """Return ``(default_stem, extension, mime_type)`` from signature, or None.
+
+        lui() byte routing depends on this check.
+        """
         if data.startswith(b"%PDF"):
             return "document", "pdf", "application/pdf"
         if data.startswith(b"PK\x03\x04"):

@@ -154,6 +154,55 @@ def test_dataframe_wire_fields_and_thread_options() -> None:
     client._client.close()
 
 
+def test_dataframe_extra_fields_follow_common_fields_without_collisions() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, text='{"dthread_id":"thread-1"}\n')
+
+    client = LouieClient(server_url=_URL, token="test-token")
+    upload_client = UploadClient(client)
+    overrides = TableAIOverrides(semantic_mode="map", options={"max_rows": 7})
+    _run_upload(
+        upload_client,
+        handler,
+        format="csv",
+        traces=True,
+        include_reasoning=True,
+        parsing_options={"delimiter": ";"},
+        table_ai_overrides=overrides,
+    )
+
+    fields, _ = _multipart(requests[0])
+    assert fields == {
+        "query": "Summarize this",
+        "agent": "UploadPassthroughAgent",
+        "ignore_traces": "false",
+        "include_reasoning": "true",
+        "share_mode": "Private",
+        "parsing_options": json.dumps([{"delimiter": ";"}]),
+        "table_ai_semantic_mode": "map",
+        "table_ai_options": json.dumps({"max_rows": 7}),
+    }
+    assert list(fields) == [
+        "query",
+        "agent",
+        "ignore_traces",
+        "include_reasoning",
+        "share_mode",
+        "parsing_options",
+        "table_ai_semantic_mode",
+        "table_ai_options",
+    ]
+    assert fields["ignore_traces"] == "false"
+    assert fields["include_reasoning"] == "true"
+    assert fields["parsing_options"] == json.dumps([{"delimiter": ";"}])
+    assert fields["table_ai_semantic_mode"] == "map"
+    assert fields["table_ai_options"] == json.dumps({"max_rows": 7})
+    client._client.close()
+
+
 @pytest.mark.parametrize(
     ("format", "expected"),
     [

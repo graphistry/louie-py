@@ -892,7 +892,8 @@ class Cursor:
                   extension is not an image type gets one from its file
                   signature). With no name, one is made from the content's
                   file signature, for example `image.png`, `image.jpg`,
-                  `document.pdf` or `data.json`.
+                  `document.pdf` or `data.json`. A PIL image is re-encoded as
+                  PNG (JPEG when its format is JPEG), whatever filename says.
 
         Returns:
             Self (Cursor) for chaining and property access:
@@ -1612,14 +1613,11 @@ class Cursor:
             ]:
                 return True
 
-        # Check for bytes that are not images
-        if isinstance(obj, bytes) and (
-            obj.startswith(b"%PDF")
-            or obj.startswith(b"PK\x03\x04")
-            or obj.startswith(b"{")
-            or obj.startswith(b"[")
-        ):
-            return True
+        # Use the upload path's binary-signature check for bytes.
+        if isinstance(obj, bytes):
+            from .._upload import UploadClient
+
+            return UploadClient._sniff_binary(obj) is not None
 
         # Check for file-like objects with non-image names
         if hasattr(obj, "read") and hasattr(obj, "name"):
