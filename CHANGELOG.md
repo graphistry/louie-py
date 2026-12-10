@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- In Jupyter, DataFrame, image, and binary uploads now display their responses
+  directly under the `lui(...)` call. Text queries keep streaming, and
+  `display=False` now also suppresses text output (#91).
 - For bytes passed to `lui()`, malformed RIFF bytes with `WEBP` in the first 20 bytes
   but not at offset 8 now raise `ValueError` instead of being sent as an image upload.
   Valid PNG, JPEG, GIF, BMP, and WebP bytes are unaffected (#63).

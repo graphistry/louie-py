@@ -245,7 +245,6 @@ class TestCursorSessionTrace:
         cursor._share_mode = "Private"
         cursor._name = None
         cursor._folder = None
-        cursor._last_display_id = None
         cursor._trace_id = generate_trace_id()
 
         assert len(cursor._trace_id) == 32
@@ -266,7 +265,6 @@ class TestCursorSessionTrace:
         parent._share_mode = "Private"
         parent._name = None
         parent._folder = None
-        parent._last_display_id = None
         parent._trace_id = "parent123parent123parent123parent1"
 
         # Create child via new()

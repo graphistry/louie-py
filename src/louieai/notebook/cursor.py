@@ -835,7 +835,6 @@ class Cursor:
         self._folder: str | None = folder
         self._user_agent: UserAgent = user_agent
         self._frontend_url: str | None = frontend_url
-        self._last_display_id: str | None = None
         # Session-level trace ID for correlating requests when OTel is not available
         self._trace_id: str = _parent_trace_id or generate_trace_id()
 
@@ -878,6 +877,8 @@ class Cursor:
                 ``tools``, and ``tools_exclude``. Tool filters should be lists.
             **kwargs: Additional arguments, mostly for the upload made when a
                 DataFrame, image, or binary file is passed:
+                - display: True by default; False skips rendering in Jupyter,
+                  including streaming display.
                 - format: "parquet" (default), "csv", "json", "jsonl", or "arrow"
                   (DataFrame only)
                 - agent: Agent for the query ("LouieAgent" by default;
@@ -1081,6 +1082,7 @@ class Cursor:
 
         # Execute query
         try:
+            streamed = False
             # Check if we have a DataFrame to upload
             if actual_df is not None:
                 # Use upload_dataframe for DataFrame queries
@@ -1131,8 +1133,8 @@ class Cursor:
                     session_trace_id=self._trace_id,
                     **skills_kwargs,
                 )
-            elif self._in_jupyter() and self._last_display_id is None:
-                # Use streaming display for better UX (non-DataFrame queries)
+            elif self._in_jupyter() and kwargs.get("display", True):
+                # Use streaming display for text queries in Jupyter.
                 from .streaming import stream_response
 
                 result = stream_response(
@@ -1162,8 +1164,9 @@ class Cursor:
                     client=self._client,
                     org=org,
                 )
+                streamed = True
             else:
-                # Non-Jupyter or updating existing display
+                # Outside Jupyter, or when display is disabled.
                 response = self._client.add_cell(
                     thread_id=thread_id,
                     prompt=actual_prompt,
@@ -1187,13 +1190,8 @@ class Cursor:
             # Store in history
             self._history.append(response)
 
-            # Auto-display in Jupyter if available (only if not streaming)
-            # Streaming handles its own display
-            if (
-                not (self._in_jupyter() and self._last_display_id is None)
-                and self._in_jupyter()
-                and kwargs.get("display", True)
-            ):
+            # Streamed text is already displayed; render Jupyter uploads here.
+            if self._in_jupyter() and kwargs.get("display", True) and not streamed:
                 self._display(response)
 
             # Return self for chaining and property access
@@ -1228,9 +1226,6 @@ class Cursor:
                 # Generate a unique display ID for this response
                 display_id = f"louie_response_{response.thread_id}_{id(response)}"
                 display(HTML(html_content), display_id=display_id)
-
-                # Store display ID for potential updates
-                self._last_display_id = display_id
 
         except ImportError:
             # IPython not available, skip display
