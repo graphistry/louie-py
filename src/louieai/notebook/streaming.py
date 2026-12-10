@@ -46,6 +46,8 @@ class StreamingDisplay:
         self.position_keys: dict[int, str] = {}
         self.stream_messages: list[dict[str, Any]] = []
         self.thread_id: str | None = None
+        self._render_disabled = False
+        self._has_rendered = False
         self.start_time = time.time()
         self.last_update_time = 0.0
 
@@ -62,7 +64,7 @@ class StreamingDisplay:
         elif elem_type in ["DfElement", "df"]:
             # Try multiple possible field names for the dataframe ID
             df_id = elem.get("df_id") or elem.get("block_id") or elem.get("id")
-            shape = elem.get("metadata", {}).get("shape", ["?", "?"])
+            shape = (elem.get("metadata") or {}).get("shape", ["?", "?"])
             if not isinstance(shape, list | tuple) or len(shape) < 2:
                 shape = ["?", "?"]
             safe_df_id = html.escape(str(df_id))
@@ -241,10 +243,10 @@ class StreamingDisplay:
             )
 
         elif elem_type == "BinaryElement":
-            # Handle binary elements with URLs
-            url = elem.get("url", "")
+            # Handle linked files and files returned inline by the server.
+            url = elem.get("url")
             content_type = elem.get("content_type", "")
-            filename = elem.get("filename", "download")
+            filename = elem.get("filename") or "download"
             size = elem.get("size", 0)
 
             base_url = "https://api.louie.ai"
@@ -254,8 +256,33 @@ class StreamingDisplay:
                     "server_url",
                     getattr(self.client, "base_url", base_url),
                 )
-            resolved_url = resolve_http_url(url, base_url)
             safe_filename = html.escape(str(filename), quote=True)
+
+            size_str = ""
+            if (
+                isinstance(size, int | float)
+                and not isinstance(size, bool)
+                and size > 0
+            ):
+                if size < 1024:
+                    size_str = f"{size} B"
+                elif size < 1024 * 1024:
+                    size_str = f"{size / 1024:.1f} KB"
+                else:
+                    size_str = f"{size / (1024 * 1024):.1f} MB"
+
+            if url is None or url == "":
+                details = []
+                if content_type:
+                    details.append(html.escape(str(content_type), quote=True))
+                if size_str:
+                    details.append(size_str)
+                description = f" ({', '.join(details)})" if details else ""
+                return (
+                    f"<div style='color: #888;'>📎 {safe_filename}{description}</div>"
+                )
+
+            resolved_url = resolve_http_url(url, base_url)
             if resolved_url is None:
                 return (
                     f"<div style='color: #888;'>File unavailable: {safe_filename}</div>"
@@ -277,15 +304,6 @@ class StreamingDisplay:
                 )
             else:
                 # Non-image binary file - show download link
-                size_str = ""
-                if size > 0:
-                    if size < 1024:
-                        size_str = f"{size} B"
-                    elif size < 1024 * 1024:
-                        size_str = f"{size / 1024:.1f} KB"
-                    else:
-                        size_str = f"{size / (1024 * 1024):.1f} MB"
-
                 return (
                     f'<div style="margin: 10px 0; padding: 10px; background: #f5f5f5; '
                     f'border-radius: 5px; border: 1px solid #ddd;">'
@@ -351,6 +369,11 @@ class StreamingDisplay:
             parts.append(
                 "<div style='font-size: 0.9em; margin-bottom: 8px;'>"
                 f"<b>Status:</b> {html.escape(snapshot.status)}</div>"
+            )
+        if snapshot.terminal_error:
+            parts.append(
+                "<div style='color: #d73a49; margin-bottom: 8px;'>"
+                f"<b>Error:</b> {html.escape(snapshot.terminal_error)}</div>"
             )
         if snapshot.phases:
             parts.append("<details><summary><b>Execution phases</b></summary><ul>")
@@ -456,6 +479,7 @@ class StreamingDisplay:
                     clear_output(wait=True)
                     display(HTML(html))
 
+                self._has_rendered = True
                 self.last_update_time = current_time
 
     def finalize(self) -> None:
@@ -467,6 +491,7 @@ class StreamingDisplay:
             else:
                 clear_output(wait=True)
                 display(HTML(html))
+            self._has_rendered = True
 
 
 def stream_response(client, thread_id: str, prompt: str, **kwargs) -> dict[str, Any]:

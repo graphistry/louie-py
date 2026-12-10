@@ -2,6 +2,8 @@
 
 from unittest.mock import Mock, patch
 
+import pytest
+
 from louieai.notebook.streaming import StreamingDisplay
 
 
@@ -149,6 +151,84 @@ class TestStreamingDisplayCoverage:
         assert "📎 report.pdf" in result
         assert "1.0 MB" in result
         assert "Download" in result
+
+    @pytest.mark.parametrize(
+        ("url", "include_data"),
+        [(None, True), ("", True), ("missing", True), (None, False)],
+        ids=["url-none", "url-empty", "url-missing", "no-data"],
+    )
+    def test_format_inline_binary_element_without_url(self, url, include_data):
+        """Inline binary files show a neutral filename, type, and size line."""
+        display = StreamingDisplay()
+        elem = {
+            "type": "BinaryElement",
+            "content_type": "application/pdf",
+            "filename": "document.pdf",
+            "size": 193,
+        }
+        if url != "missing":
+            elem["url"] = url
+        if include_data:
+            elem["data"] = "aW5saW5lIGZpbGU="
+
+        result = display._format_element(elem)
+
+        assert "📎 document.pdf" in result
+        assert "application/pdf, 193 B" in result
+        assert "File unavailable" not in result
+        assert "data:" not in result
+        assert "aW5saW5lIGZpbGU=" not in result
+        assert "href=" not in result
+
+    def test_format_inline_binary_element_escapes_filename(self):
+        """Inline binary filenames are escaped before entering the HTML card."""
+        display = StreamingDisplay()
+        elem = {
+            "type": "BinaryElement",
+            "url": None,
+            "data": "aW5saW5lIGZpbGU=",
+            "content_type": '"><img src=x onerror=alert(1)>',
+            "filename": '"><img src=x onerror=alert(1)>',
+            "size": 193,
+        }
+
+        result = display._format_element(elem)
+
+        assert "📎" in result
+        assert "File unavailable" not in result
+        assert "<img src=x" not in result
+        assert "&lt;img src=x onerror=alert(1)&gt;" in result
+        assert "aW5saW5lIGZpbGU=" not in result
+
+    def test_format_inline_binary_element_formats_human_size(self):
+        """Inline file sizes reuse the existing human-readable size format."""
+        result = StreamingDisplay()._format_element(
+            {
+                "type": "BinaryElement",
+                "url": None,
+                "content_type": "application/pdf",
+                "filename": "document.pdf",
+                "size": 2048,
+            }
+        )
+
+        assert "2.0 KB" in result
+
+    @pytest.mark.parametrize("url", [None, "/file"], ids=["inline", "linked"])
+    def test_format_binary_element_defaults_null_filename(self, url):
+        """A null filename uses the safe default in both rendering branches."""
+        result = StreamingDisplay()._format_element(
+            {
+                "type": "BinaryElement",
+                "url": url,
+                "content_type": "application/pdf",
+                "filename": None,
+                "size": 193,
+            }
+        )
+
+        assert "download" in result
+        assert "None" not in result
 
     def test_format_markdown_element(self):
         """Test formatting of MarkdownElement."""
