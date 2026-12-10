@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- In Jupyter, `lui(...)` uploads stream into the same live response card as text
+  queries; upload errors appear in the card and still raise. Live cards show server
+  failure reasons and no longer fail on elements with missing metadata. Files
+  returned inline show their name, type, and size instead of "unavailable" (#93).
+
 ### Fixed
 - In Jupyter, DataFrame, image, and binary uploads now display their responses
   directly under the `lui(...)` call. Text queries keep streaming, and

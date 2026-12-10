@@ -9,13 +9,17 @@ import mimetypes
 import os
 import sys
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import wraps
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, BinaryIO
+from typing import TYPE_CHECKING, Any, BinaryIO, ParamSpec, TypeVar, cast
 
 if TYPE_CHECKING:
     from ._client import LouieClient, Response
     from .auth import AuthManager
+    from .notebook.streaming import StreamingDisplay
 
 import httpx
 import pandas as pd
@@ -29,6 +33,64 @@ from ._table_ai import (
 from .auth import auto_retry_auth
 
 logger = logging.getLogger(__name__)
+P = ParamSpec("P")
+R = TypeVar("R")
+
+_UPLOAD_DISPLAY_FACTORY: ContextVar[Callable[[], StreamingDisplay] | None] = ContextVar(
+    "louieai_upload_display_factory", default=None
+)
+
+
+@contextmanager
+def _use_upload_display_factory(
+    factory: Callable[[], StreamingDisplay] | None,
+) -> Iterator[None]:
+    """Scope the card factory to one cursor call.
+
+    The factory must return the same card on every call within that cursor
+    call. ``_send_file`` calls it once an attempt's response status succeeds (a
+    rejected attempt does not). The error wrapper calls it to add an error to
+    that card, creating the card if no attempt got that far.
+    """
+    token = _UPLOAD_DISPLAY_FACTORY.set(factory)
+    try:
+        yield
+    finally:
+        _UPLOAD_DISPLAY_FACTORY.reset(token)
+
+
+def _show_upload_error(
+    factory: Callable[[], StreamingDisplay] | None, error: Exception
+) -> None:
+    """Best-effort error rendering that never changes the upload exception."""
+    if factory is None:
+        return
+    try:
+        display_handler = factory()
+        if display_handler._render_disabled:
+            return
+        display_handler.elements_by_id["error"] = {
+            "id": "error",
+            "type": "ExceptionElement",
+            "message": str(error),
+        }
+        display_handler.finalize()
+    except Exception:
+        logger.exception("Could not render upload error in the notebook display")
+
+
+def _render_upload_errors_after_retry(func: Callable[P, R]) -> Callable[P, R]:
+    """Render any error that escapes the auth retry boundary."""
+
+    @wraps(func)
+    def wrapped(*args: P.args, **kwargs: P.kwargs) -> R:
+        try:
+            return func(*args, **kwargs)
+        except Exception as error:
+            _show_upload_error(_UPLOAD_DISPLAY_FACTORY.get(), error)
+            raise
+
+    return cast(Callable[P, R], wrapped)
 
 
 class UploadClient:
@@ -346,6 +408,7 @@ class UploadClient:
             attach_dataframes=False,
         )
 
+    @_render_upload_errors_after_retry
     @auto_retry_auth
     def _send_file(
         self,
@@ -379,6 +442,7 @@ class UploadClient:
         """
         # Get auth and tracing headers once per attempt.
         headers = self._client._get_headers(session_trace_id=session_trace_id)
+        display_factory = _UPLOAD_DISPLAY_FACTORY.get()
 
         # Prepare form data
         files = [("files", (filename, file_data, content_type))]
@@ -408,6 +472,8 @@ class UploadClient:
         response_text = ""
         lines_received = 0
         start_time = time.time()
+        display_handler = None
+        from ._client import LouieClient
 
         # Use configured timeouts
         stream_client = httpx.Client(
@@ -429,6 +495,9 @@ class UploadClient:
         ):
             raise_for_status(response)
 
+            if display_factory is not None:
+                display_handler = display_factory()
+
             # Collect streaming lines
             last_activity = start_time
             try:
@@ -437,6 +506,19 @@ class UploadClient:
                         response_text += line + "\n"
                         lines_received += 1
                         last_activity = time.time()
+                        if (
+                            display_handler is not None
+                            and not display_handler._render_disabled
+                        ):
+                            try:
+                                for message in LouieClient._decode_json_objects(line):
+                                    display_handler.update(message)
+                            except Exception:
+                                display_handler._render_disabled = True
+                                logger.exception(
+                                    "Could not update notebook upload display; "
+                                    "continuing upload"
+                                )
 
                     # Check for timeout
                     time_since_activity = time.time() - last_activity
@@ -483,6 +565,23 @@ class UploadClient:
                         )
                         if fetched_df is not None:
                             elem["table"] = fetched_df
+
+        if display_handler is not None:
+            display_handler.thread_id = dthread_id or None
+            display_handler.stream_messages = parsed.get("stream_messages", [])
+            display_handler.elements_by_id = {
+                str(elem.get("id") or f"position:{index}"): elem
+                for index, elem in enumerate(elements)
+            }
+            if not display_handler._render_disabled:
+                try:
+                    display_handler.finalize()
+                except Exception:
+                    display_handler._render_disabled = True
+                    logger.exception(
+                        "Could not finalize notebook upload display; "
+                        "returning successful upload"
+                    )
 
         from ._client import Response
 

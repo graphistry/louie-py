@@ -1,12 +1,14 @@
 """Test cursor display functionality in notebooks."""
 
 import sys
-from unittest.mock import ANY, MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
+import httpx
 import pandas as pd
 import pytest
 
 from louieai._client import Response
+from louieai._upload import _UPLOAD_DISPLAY_FACTORY
 from louieai.notebook.cursor import Cursor
 
 
@@ -146,43 +148,43 @@ class TestCursorDisplay:
         ids=["dataframe", "image", "binary"],
     )
     @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
-    def test_fresh_cursor_displays_each_upload_once(
+    def test_fresh_cursor_streams_each_upload_without_second_render(
         self, _mock_in_jupyter, upload_kind, upload_input
     ):
-        """Fresh cursors render upload responses through the response renderer."""
-        mock_display = MagicMock()
-        html_object = object()
-        mock_html = MagicMock(return_value=html_object)
+        """Fresh cursors pass a live hook and skip the response-copy renderer."""
         response = Response(
             thread_id="test-thread",
             elements=[{"type": "TextElement", "content": f"{upload_kind} result"}],
         )
         client = MagicMock()
-        client.upload_dataframe.return_value = response
-        client.upload_image.return_value = response
-        client.upload_binary.return_value = response
+        card = MagicMock()
+        card._render_disabled = False
+        card._has_rendered = False
+
+        def upload(*args, **kwargs):
+            factory = _UPLOAD_DISPLAY_FACTORY.get()
+            assert callable(factory)
+            factory().finalize()
+            return response
+
+        client.upload_dataframe.side_effect = upload
+        client.upload_image.side_effect = upload
+        client.upload_binary.side_effect = upload
 
         with (
-            patch.dict(
-                sys.modules,
-                {"IPython.display": MagicMock(HTML=mock_html, display=mock_display)},
-            ),
             patch(
-                "louieai.notebook.cursor._render_response_html",
-                return_value=f"<div>{upload_kind} result</div>",
-            ) as render_response,
+                "louieai.notebook.streaming.StreamingDisplay", return_value=card
+            ) as display_cls,
+            patch.object(Cursor, "_display") as display_response,
         ):
             cursor = Cursor(client=client)
             cursor("analyze", upload_input)
 
         upload_method = getattr(client, f"upload_{upload_kind}")
         upload_method.assert_called_once()
-        render_response.assert_called_once_with(response, client)
-        mock_html.assert_called_once_with(f"<div>{upload_kind} result</div>")
-        mock_display.assert_called_once_with(html_object, display_id=ANY)
-        assert mock_display.call_args.kwargs["display_id"].startswith(
-            "louie_response_test-thread_"
-        )
+        display_cls.assert_called_once_with(client=client, include_reasoning=False)
+        card.finalize.assert_called_once()
+        display_response.assert_not_called()
 
     @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
     def test_fresh_text_query_streams_once_without_response_display(
@@ -205,8 +207,8 @@ class TestCursorDisplay:
         display_response.assert_not_called()
 
     @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
-    def test_text_queries_stream_around_multiple_uploads(self, _mock_in_jupyter):
-        """Two texts stream, two uploads render, then a final text streams."""
+    def test_text_queries_and_uploads_each_use_one_live_render(self, _mock_in_jupyter):
+        """Text and upload responses each use their single streaming renderer."""
         client = MagicMock()
         image_response = Response(
             thread_id="test-thread",
@@ -216,23 +218,28 @@ class TestCursorDisplay:
             thread_id="test-thread",
             elements=[{"type": "TextElement", "content": "binary result"}],
         )
-        client.upload_image.return_value = image_response
-        client.upload_binary.return_value = binary_response
+        cards = [MagicMock(), MagicMock()]
+        for card in cards:
+            card._render_disabled = False
+            card._has_rendered = False
+
+        def upload(*args, **kwargs):
+            factory = _UPLOAD_DISPLAY_FACTORY.get()
+            assert callable(factory)
+            factory().finalize()
+            return (
+                image_response if kwargs.get("image") is not None else binary_response
+            )
+
+        client.upload_image.side_effect = upload
+        client.upload_binary.side_effect = upload
         cursor = Cursor(client=client)
-        mock_display = MagicMock()
-        html_objects = [object(), object()]
-        mock_html = MagicMock(side_effect=html_objects)
         with (
-            patch.dict(
-                sys.modules,
-                {"IPython.display": MagicMock(HTML=mock_html, display=mock_display)},
-            ),
-            patch(
-                "louieai.notebook.cursor._render_response_html",
-                side_effect=["<div>image result</div>", "<div>binary result</div>"],
-            ) as render_response,
             patch("louieai.notebook.streaming.stream_response") as stream_response,
-            patch.object(cursor, "_display", wraps=cursor._display) as display_response,
+            patch(
+                "louieai.notebook.streaming.StreamingDisplay", side_effect=cards
+            ) as display_cls,
+            patch.object(cursor, "_display") as display_response,
         ):
             stream_response.return_value = {
                 "dthread_id": "test-thread",
@@ -252,22 +259,126 @@ class TestCursorDisplay:
             "second query",
             "last query",
         ]
-        assert display_response.call_args_list == [
-            call(image_response),
-            call(binary_response),
-        ]
-        assert render_response.call_args_list == [
-            call(image_response, client),
-            call(binary_response, client),
-        ]
-        assert mock_html.call_args_list == [
-            call("<div>image result</div>"),
-            call("<div>binary result</div>"),
-        ]
-        assert mock_display.call_args_list == [
-            call(html_objects[0], display_id=ANY),
-            call(html_objects[1], display_id=ANY),
-        ]
+        assert stream_response.call_count == 3
+        assert display_cls.call_count == 2
+        for card in cards:
+            card.finalize.assert_called_once()
+        display_response.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("upload_kind", "upload_input"),
+        [
+            ("dataframe", pd.DataFrame({"col": [1]})),
+            ("image", "chart.png"),
+            ("binary", "report.pdf"),
+        ],
+        ids=["dataframe", "image", "binary"],
+    )
+    @pytest.mark.parametrize(
+        ("in_jupyter", "display"),
+        [(True, True), (True, False), (False, True)],
+        ids=["jupyter-display", "jupyter-hidden", "outside-jupyter"],
+    )
+    @pytest.mark.parametrize("fails", [False, True], ids=["success", "failure"])
+    @patch("louieai.notebook.cursor.Cursor._in_jupyter")
+    def test_upload_display_hook_only_in_jupyter_when_enabled(
+        self, _mock_in_jupyter, fails, in_jupyter, display, upload_kind, upload_input
+    ):
+        """The private upload hook is scoped to displayed Jupyter calls."""
+        _mock_in_jupyter.return_value = in_jupyter
+        client = MagicMock()
+        captured_factories = []
+
+        def upload(*args, **kwargs):
+            factory = _UPLOAD_DISPLAY_FACTORY.get()
+            captured_factories.append(factory)
+            if factory is not None:
+                factory()
+            if fails:
+                raise RuntimeError("upload failed")
+            return Response(thread_id="thread", elements=[])
+
+        getattr(client, f"upload_{upload_kind}").side_effect = upload
+        cursor = Cursor(client=client, include_reasoning=False)
+        with patch("louieai.notebook.streaming.StreamingDisplay") as display_cls:
+            display_cls.return_value._render_disabled = False
+            display_cls.return_value._has_rendered = False
+            if fails:
+                with pytest.raises(RuntimeError, match="upload failed"):
+                    cursor(
+                        "summarize",
+                        upload_input,
+                        display=display,
+                        include_reasoning=True,
+                    )
+            else:
+                cursor(
+                    "summarize",
+                    upload_input,
+                    display=display,
+                    include_reasoning=True,
+                )
+
+        assert len(captured_factories) == 1
+        if in_jupyter and display:
+            assert callable(captured_factories[0])
+            display_cls.assert_called_once_with(client=client, include_reasoning=True)
+        else:
+            assert captured_factories[0] is None
+            display_cls.assert_not_called()
+        assert _UPLOAD_DISPLAY_FACTORY.get() is None
+
+    @pytest.mark.parametrize(
+        ("upload_kind", "upload_input"),
+        [
+            ("dataframe", pd.DataFrame({"col": [1]})),
+            ("image", "chart.png"),
+            ("binary", "report.pdf"),
+        ],
+        ids=["dataframe", "image", "binary"],
+    )
+    @pytest.mark.parametrize(
+        "error_type", [RuntimeError, httpx.ConnectError], ids=["runtime", "connect"]
+    )
+    @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
+    def test_upload_failure_does_not_add_history(
+        self, _mock_in_jupyter, error_type, upload_kind, upload_input
+    ):
+        """An upload exception must not append a partial response to history."""
+        client = MagicMock()
+        getattr(client, f"upload_{upload_kind}").side_effect = error_type(
+            "upload failed"
+        )
+        cursor = Cursor(client=client)
+
+        with pytest.raises(error_type, match="upload failed"):
+            cursor("summarize", upload_input)
+
+        assert len(cursor._history) == 0
+
+    @pytest.mark.parametrize(
+        ("upload_kind", "upload_input"),
+        [
+            ("dataframe", pd.DataFrame({"col": [1]})),
+            ("image", "chart.png"),
+            ("binary", "report.pdf"),
+        ],
+        ids=["dataframe", "image", "binary"],
+    )
+    @patch("louieai.notebook.cursor.Cursor._in_jupyter", return_value=True)
+    def test_upload_without_live_card_falls_back_to_response_display(
+        self, _mock_in_jupyter, upload_kind, upload_input
+    ):
+        """A successful upload with no card still displays its full response."""
+        response = Response(thread_id="thread", elements=[])
+        client = MagicMock()
+        getattr(client, f"upload_{upload_kind}").return_value = response
+        cursor = Cursor(client=client)
+
+        with patch.object(cursor, "_display") as display_response:
+            cursor("summarize", upload_input)
+
+        display_response.assert_called_once_with(response)
 
     @pytest.mark.parametrize(
         ("upload_kind", "upload_input"),

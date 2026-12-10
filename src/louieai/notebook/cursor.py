@@ -3,9 +3,10 @@
 import html
 import logging
 import sys
+import time
 from collections import deque
 from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
@@ -15,6 +16,9 @@ from louieai._tracing import generate_trace_id
 from louieai._types import BinaryInfo, ChatOptions, ShareMode, UserAgent
 
 from ._html import graph_url
+
+if TYPE_CHECKING:
+    from .streaming import StreamingDisplay
 
 logger = logging.getLogger(__name__)
 
@@ -951,6 +955,8 @@ class Cursor:
             Control visibility per query:
             >>> lui("Analyze company metrics", df, share_mode="Organization")
         """
+        call_start_time = time.time()
+
         # Detect input type and handle accordingly
         actual_image = None
         actual_binary = None
@@ -1067,6 +1073,23 @@ class Cursor:
         # Determine share_mode setting
         use_share_mode = share_mode if share_mode is not None else self._share_mode
         skills_kwargs: dict[str, Any] = {"skills": skills} if skills is not None else {}
+        upload_streaming = self._in_jupyter() and kwargs.get("display", True)
+
+        upload_display: StreamingDisplay | None = None
+
+        def create_upload_display() -> "StreamingDisplay":
+            nonlocal upload_display
+            from .streaming import StreamingDisplay
+
+            if upload_display is None:
+                upload_display = StreamingDisplay(
+                    client=self._client, include_reasoning=use_reasoning
+                )
+                upload_display.start_time = call_start_time
+            return upload_display
+
+        upload_display_factory = create_upload_display if upload_streaming else None
+        from .._upload import _use_upload_display_factory
 
         # Build parameters
         params = {"prompt": actual_prompt, "thread_id": self._current_thread, **kwargs}
@@ -1086,53 +1109,56 @@ class Cursor:
             # Check if we have a DataFrame to upload
             if actual_df is not None:
                 # Use upload_dataframe for DataFrame queries
-                response = self._client.upload_dataframe(
-                    prompt=actual_prompt,
-                    df=actual_df,
-                    thread_id=thread_id,
-                    agent=agent,
-                    traces=use_traces,
-                    include_reasoning=use_reasoning,
-                    share_mode=use_share_mode,
-                    name=self._name,
-                    folder=self._folder,
-                    format=kwargs.get("format", "parquet"),
-                    parsing_options=kwargs.get("parsing_options"),
-                    session_trace_id=self._trace_id,
-                    **skills_kwargs,
-                )
+                with _use_upload_display_factory(upload_display_factory):
+                    response = self._client.upload_dataframe(
+                        prompt=actual_prompt,
+                        df=actual_df,
+                        thread_id=thread_id,
+                        agent=agent,
+                        traces=use_traces,
+                        include_reasoning=use_reasoning,
+                        share_mode=use_share_mode,
+                        name=self._name,
+                        folder=self._folder,
+                        format=kwargs.get("format", "parquet"),
+                        parsing_options=kwargs.get("parsing_options"),
+                        session_trace_id=self._trace_id,
+                        **skills_kwargs,
+                    )
             elif actual_image is not None:
                 # Use upload_image for image queries
-                response = self._client.upload_image(
-                    prompt=actual_prompt,
-                    image=actual_image,
-                    thread_id=thread_id,
-                    agent=agent,
-                    traces=use_traces,
-                    include_reasoning=use_reasoning,
-                    share_mode=use_share_mode,
-                    name=self._name,
-                    folder=self._folder,
-                    filename=kwargs.get("filename"),
-                    session_trace_id=self._trace_id,
-                    **skills_kwargs,
-                )
+                with _use_upload_display_factory(upload_display_factory):
+                    response = self._client.upload_image(
+                        prompt=actual_prompt,
+                        image=actual_image,
+                        thread_id=thread_id,
+                        agent=agent,
+                        traces=use_traces,
+                        include_reasoning=use_reasoning,
+                        share_mode=use_share_mode,
+                        name=self._name,
+                        folder=self._folder,
+                        filename=kwargs.get("filename"),
+                        session_trace_id=self._trace_id,
+                        **skills_kwargs,
+                    )
             elif actual_binary is not None:
                 # Use upload_binary for binary file queries
-                response = self._client.upload_binary(
-                    prompt=actual_prompt,
-                    file=actual_binary,
-                    thread_id=thread_id,
-                    agent=agent,
-                    traces=use_traces,
-                    include_reasoning=use_reasoning,
-                    share_mode=use_share_mode,
-                    name=self._name,
-                    folder=self._folder,
-                    filename=kwargs.get("filename"),
-                    session_trace_id=self._trace_id,
-                    **skills_kwargs,
-                )
+                with _use_upload_display_factory(upload_display_factory):
+                    response = self._client.upload_binary(
+                        prompt=actual_prompt,
+                        file=actual_binary,
+                        thread_id=thread_id,
+                        agent=agent,
+                        traces=use_traces,
+                        include_reasoning=use_reasoning,
+                        share_mode=use_share_mode,
+                        name=self._name,
+                        folder=self._folder,
+                        filename=kwargs.get("filename"),
+                        session_trace_id=self._trace_id,
+                        **skills_kwargs,
+                    )
             elif self._in_jupyter() and kwargs.get("display", True):
                 # Use streaming display for text queries in Jupyter.
                 from .streaming import stream_response
@@ -1182,6 +1208,15 @@ class Cursor:
                     **skills_kwargs,
                 )
 
+            if (
+                actual_df is not None
+                or actual_image is not None
+                or actual_binary is not None
+            ):
+                streamed = (
+                    upload_display is not None and not upload_display._render_disabled
+                )
+
             # Update thread ID in case it was created
             if not self._current_thread:
                 self._current_thread = response.thread_id
@@ -1190,8 +1225,15 @@ class Cursor:
             # Store in history
             self._history.append(response)
 
-            # Streamed text is already displayed; render Jupyter uploads here.
+            # Fall back for absent/disabled cards, clearing any live output first.
             if self._in_jupyter() and kwargs.get("display", True) and not streamed:
+                if upload_display is not None and upload_display._has_rendered:
+                    try:
+                        from IPython.display import clear_output
+
+                        clear_output(wait=True)
+                    except Exception:
+                        logger.exception("Could not clear disabled upload display")
                 self._display(response)
 
             # Return self for chaining and property access
@@ -1695,8 +1737,7 @@ class Cursor:
             "<h4 style='margin-top: 0;'>🤖 LouieAI Session</h4>",
         ]
 
-        # Note: Response content is displayed separately via streaming or _display()
-        # This shows only session metadata to avoid double display
+        # Show session metadata without repeating response content.
 
         # Session info footer
         html_parts.append("<hr style='margin: 10px 0;'>")
