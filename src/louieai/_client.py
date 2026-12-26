@@ -53,6 +53,11 @@ if TYPE_CHECKING:
 # the server's slug alphabet ([-\w]) restricted to ASCII.
 _HEADER_SAFE_SLUG = re.compile(r"[-\w]+", re.ASCII)
 
+# Names the thread a request is about, so a proxy can route by it. Never used for
+# access. Only a value shaped like a server-made ID is sent.
+_DTHREAD_ID_HEADER = "X-Louie-Dthread-Id"
+_DTHREAD_ID = re.compile(r"D_[A-Za-z0-9_-]{1,64}")
+
 
 @dataclass
 class Thread:
@@ -659,7 +664,7 @@ class LouieClient:
             DataFrame or None if fetch fails
         """
         try:
-            headers = self._get_headers()
+            headers = self._get_headers(dthread_id=thread_id)
             url = f"{self.server_url}/api/dthread/{thread_id}/df/block/{block_id}/arrow"
 
             response = self._client.get(url, headers=headers)
@@ -717,7 +722,7 @@ class LouieClient:
         )
         response = self._client.get(
             f"{self.server_url}{path}",
-            headers=self._get_headers(),
+            headers=self._get_headers(dthread_id=thread_id),
             timeout=self._timeout,
         )
         raise_for_status(response)
@@ -751,14 +756,17 @@ class LouieClient:
         )
         response = self._client.get(
             f"{self.server_url}{path}",
-            headers=self._get_headers(),
+            headers=self._get_headers(dthread_id=thread_id),
             timeout=self._timeout,
         )
         raise_for_status(response)
         return response.content
 
     def _get_headers(
-        self, session_trace_id: str | None = None, traceparent: str | None = None
+        self,
+        session_trace_id: str | None = None,
+        traceparent: str | None = None,
+        dthread_id: str | None = None,
     ) -> dict[str, str]:
         """Get authorization headers using auth manager.
 
@@ -768,9 +776,12 @@ class LouieClient:
                 explicit traceparent is provided and OTel is not active.
             traceparent: Optional explicit traceparent header value. If provided,
                 takes precedence over auto-generated values.
+            dthread_id: Thread the request is about, if any. Anything that isn't
+                a well-formed thread ID is left out of the headers.
 
         Returns:
-            Headers dict with Authorization and optionally traceparent.
+            Headers dict with Authorization and optionally org, thread ID, and
+            traceparent.
         """
         token = self._auth_manager.get_token()
         headers = {"Authorization": f"Bearer {token}"}
@@ -778,6 +789,9 @@ class LouieClient:
         org_header = self._org_header()
         if org_header is not None:
             headers["X-Graphistry-Org"] = org_header
+
+        if isinstance(dthread_id, str) and _DTHREAD_ID.fullmatch(dthread_id):
+            headers[_DTHREAD_ID_HEADER] = dthread_id
 
         # Add traceparent for distributed tracing
         # Priority: explicit traceparent > OTel context > session trace
@@ -1096,7 +1110,7 @@ class LouieClient:
     ) -> Response:
         """Call the batch chat endpoint and return a metadata-preserving Response."""
 
-        headers = self._get_headers()
+        headers = self._get_headers(dthread_id=params.get("dthread_id"))
         response = self._client.post(
             f"{self.server_url}/api/chat_singleshot/",
             headers=headers,
@@ -1234,7 +1248,9 @@ class LouieClient:
         Returns:
             Response object containing thread_id and all elements
         """
-        headers = self._get_headers(session_trace_id=session_trace_id)
+        headers = self._get_headers(
+            session_trace_id=session_trace_id, dthread_id=thread_id
+        )
 
         # Build query parameters
         params: dict[str, Any] = {
@@ -1514,7 +1530,7 @@ class LouieClient:
         Returns:
             Thread object
         """
-        data = self._fetch_thread_manifest(thread_id)
+        data = self._fetch_thread_manifest(thread_id, dthread_id=thread_id)
         return Thread(
             id=data.get("id", ""),
             name=data.get("name"),
@@ -1542,8 +1558,10 @@ class LouieClient:
             org=self._effective_org(),
         )
 
-    def _fetch_thread_manifest(self, identifier: str) -> dict[str, Any]:
-        headers = self._get_headers()
+    def _fetch_thread_manifest(
+        self, identifier: str, *, dthread_id: str | None = None
+    ) -> dict[str, Any]:
+        headers = self._get_headers(dthread_id=dthread_id)
         response = self._client.get(
             f"{self.server_url}/api/dthread/{identifier}", headers=headers
         )

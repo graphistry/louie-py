@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Requests about one thread now carry its ID in an `X-Louie-Dthread-Id` header:
+  follow-up chats, streaming, uploads, tables, binaries, thread skills, and
+  `get_thread()`. It is a routing hint for proxies: servers ignore it for now, and
+  it is never used for access. Proxies that log request headers will log thread IDs.
+
 ### Fixed
 - In Jupyter, DataFrame, image, and binary uploads now display their responses
   directly under the `lui(...)` call. Text queries keep streaming, and

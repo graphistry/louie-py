@@ -54,11 +54,12 @@ class SkillsClient:
         content: bytes | None = None,
         files: Any = None,
         data: Mapping[str, str] | None = None,
+        dthread_id: str | None = None,
     ) -> httpx.Response:
         response = self._client._client.request(
             method,
             self._url(path),
-            headers=self._client._get_headers(),
+            headers=self._client._get_headers(dthread_id=dthread_id),
             json=json_body,
             content=content,
             files=files,
@@ -246,6 +247,7 @@ class SkillsClient:
                     json_body=cast(
                         SkillActivation, {"skill_ref": skill_ref, "state": state}
                     ),
+                    dthread_id=thread_id,
                 )
             ),
         )
@@ -263,6 +265,7 @@ class SkillsClient:
                 self._request(
                     "DELETE",
                     f"dthreads/{quote(thread_id, safe='')}/active-skills/{ref}",
+                    dthread_id=thread_id,
                 )
             ),
         )

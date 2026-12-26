@@ -482,7 +482,9 @@ def stream_response(client, thread_id: str, prompt: str, **kwargs) -> dict[str, 
     session_trace_id = kwargs.get("session_trace_id")
     options = kwargs.get("options")
 
-    headers = client._get_headers(session_trace_id=session_trace_id)
+    headers = client._get_headers(
+        session_trace_id=session_trace_id, dthread_id=thread_id
+    )
     params = {
         "query": prompt,
         "agent": agent,

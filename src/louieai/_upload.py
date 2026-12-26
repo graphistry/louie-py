@@ -378,7 +378,9 @@ class UploadClient:
         and sends the same bytes.
         """
         # Get auth and tracing headers once per attempt.
-        headers = self._client._get_headers(session_trace_id=session_trace_id)
+        headers = self._client._get_headers(
+            session_trace_id=session_trace_id, dthread_id=thread_id
+        )
 
         # Prepare form data
         files = [("files", (filename, file_data, content_type))]
