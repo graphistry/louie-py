@@ -576,3 +576,168 @@ def test_file_upload_forwards_every_argument_to_the_wire(
     assert fields == expected
     assert files == {"files": expected_file}
     assert response.thread_id == "D_9"
+
+
+def _arrow_ipc_bytes() -> bytes:
+    import pyarrow as pa
+
+    table = pa.table({"a": [1, 2], "b": ["x", "y"]})
+    sink = pa.BufferOutputStream()
+    with pa.ipc.new_file(sink, table.schema) as writer:
+        writer.write_table(table)
+    return sink.getvalue().to_pybytes()
+
+
+def test_stream_response_expired_jwt_refreshes_and_retries(louie_client):
+    """Jupyter ``stream_response`` refreshes an expired JWT and retries once."""
+    from louieai.notebook.streaming import stream_response
+
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return _reply(401, {"detail": "JWT token expired"})
+        return _reply(
+            200,
+            '{"type": "StreamingApiMessageStart", "dthread_id": "D_1"}\n'
+            '{"type": "StreamingApiMessageOutputUpdate", "payload": '
+            '{"id": "e1", "type": "TextElement", "text": "hello"}}\n',
+        )
+
+    graphistry_client = louie_client._auth_manager._graphistry_client
+    tokens = iter(["old-token", "new-token"])
+    current = {"token": next(tokens)}
+    graphistry_client.api_token = Mock(side_effect=lambda: current["token"])
+    graphistry_client.refresh = Mock(
+        side_effect=lambda: current.update(token=next(tokens))
+    )
+    with patch("httpx.Client", _client_factory(httpx.MockTransport(handler))):
+        result = stream_response(louie_client, "", "hi")
+
+    assert len(requests) == 2
+    graphistry_client.refresh.assert_called_once()
+    assert requests[0].headers["authorization"] == "Bearer old-token"
+    assert requests[1].headers["authorization"] == "Bearer new-token"
+    assert result["dthread_id"] == "D_1"
+    assert result["elements"][0]["text"] == "hello"
+
+
+def test_stream_response_persistent_expired_jwt_retries_once(louie_client):
+    """A 401 that survives refresh in ``stream_response`` raises after one retry."""
+    from louieai.notebook.streaming import stream_response
+
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return _reply(401, {"detail": "JWT token expired"})
+
+    graphistry_client = louie_client._auth_manager._graphistry_client
+    graphistry_client.api_token = Mock(return_value="tok")
+    graphistry_client.refresh = Mock()
+    with (
+        patch("httpx.Client", _client_factory(httpx.MockTransport(handler))),
+        pytest.raises(httpx.HTTPStatusError),
+    ):
+        stream_response(louie_client, "", "hi")
+
+    assert len(requests) == 2
+    graphistry_client.refresh.assert_called_once()
+
+
+def test_stream_response_non_jwt_401_does_not_retry(louie_client):
+    """A non-JWT 401 in ``stream_response`` is raised without refreshing."""
+    from louieai.notebook.streaming import stream_response
+
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return _reply(401, {"detail": "Invalid credentials"})
+
+    graphistry_client = louie_client._auth_manager._graphistry_client
+    graphistry_client.api_token = Mock(return_value="tok")
+    graphistry_client.refresh = Mock()
+    with (
+        patch("httpx.Client", _client_factory(httpx.MockTransport(handler))),
+        pytest.raises(httpx.HTTPStatusError),
+    ):
+        stream_response(louie_client, "", "hi")
+
+    assert len(requests) == 1
+    graphistry_client.refresh.assert_not_called()
+
+
+def test_fetch_dataframe_arrow_expired_jwt_refreshes_and_retries(louie_client):
+    """``_fetch_dataframe_arrow`` refreshes an expired JWT and returns the DataFrame."""
+    arrow_bytes = _arrow_ipc_bytes()
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return _reply(401, {"detail": "JWT token expired"})
+        return httpx.Response(200, content=arrow_bytes)
+
+    graphistry_client = louie_client._auth_manager._graphistry_client
+    tokens = iter(["old-token", "new-token"])
+    current = {"token": next(tokens)}
+    graphistry_client.api_token = Mock(side_effect=lambda: current["token"])
+    graphistry_client.refresh = Mock(
+        side_effect=lambda: current.update(token=next(tokens))
+    )
+    louie_client._client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    df = louie_client._fetch_dataframe_arrow("D_1", "B_1")
+
+    assert df is not None
+    assert list(df["a"]) == [1, 2]
+    assert len(requests) == 2
+    graphistry_client.refresh.assert_called_once()
+    assert requests[0].headers["authorization"] == "Bearer old-token"
+    assert requests[1].headers["authorization"] == "Bearer new-token"
+
+
+def test_fetch_dataframe_arrow_persistent_expired_jwt_warns_and_returns_none(
+    louie_client,
+):
+    """When retry also fails with 401, warn and return None."""
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return _reply(401, {"detail": "JWT token expired"})
+
+    graphistry_client = louie_client._auth_manager._graphistry_client
+    graphistry_client.api_token = Mock(return_value="tok")
+    graphistry_client.refresh = Mock()
+    louie_client._client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    with pytest.warns(RuntimeWarning, match="Failed to fetch dataframe B_1"):
+        df = louie_client._fetch_dataframe_arrow("D_1", "B_1")
+
+    assert df is None
+    assert len(requests) == 2
+    graphistry_client.refresh.assert_called_once()
+
+
+def test_fetch_dataframe_arrow_non_jwt_error_warns_and_returns_none(louie_client):
+    """Non-JWT errors do not refresh; they warn and return None."""
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return _reply(500, {"detail": "Internal error"})
+
+    graphistry_client = louie_client._auth_manager._graphistry_client
+    graphistry_client.api_token = Mock(return_value="tok")
+    graphistry_client.refresh = Mock()
+    louie_client._client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    with pytest.warns(RuntimeWarning, match="Failed to fetch dataframe B_1"):
+        df = louie_client._fetch_dataframe_arrow("D_1", "B_1")
+
+    assert df is None
+    assert len(requests) == 1
+    graphistry_client.refresh.assert_not_called()

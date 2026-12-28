@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- In Jupyter, `lui(...)` with an expired session token now refreshes the token and
+  retries once instead of failing with HTTP 401. Arrow DataFrame downloads now also
+  refresh and retry once on an expired token instead of returning `None`.
 - In Jupyter, DataFrame, image, and binary uploads now display their responses
   directly under the `lui(...)` call. Text queries keep streaming, and
   `display=False` now also suppresses text output (#91).
