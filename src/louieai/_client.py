@@ -646,6 +646,24 @@ class LouieClient:
         return self
 
     @auto_retry_auth
+    def _download_dataframe_arrow(self, url: str) -> pd.DataFrame:
+        headers = self._get_headers()
+        response = self._client.get(url, headers=headers)
+        raise_for_status(response)
+
+        # Parse Arrow format
+        # Try file format first (most common), then stream format
+        try:
+            file_reader = pa.ipc.open_file(response.content)
+            table = file_reader.read_all()
+        except Exception:
+            # Fallback to stream format
+            stream_reader = pa.ipc.open_stream(response.content)
+            table = stream_reader.read_all()
+
+        # Convert to pandas
+        return table.to_pandas()
+
     def _fetch_dataframe_arrow(
         self, thread_id: str, block_id: str
     ) -> pd.DataFrame | None:
@@ -658,33 +676,15 @@ class LouieClient:
         Returns:
             DataFrame or None if fetch fails
         """
+        url = f"{self.server_url}/api/dthread/{thread_id}/df/block/{block_id}/arrow"
         try:
-            headers = self._get_headers()
-            url = f"{self.server_url}/api/dthread/{thread_id}/df/block/{block_id}/arrow"
-
-            response = self._client.get(url, headers=headers)
-            response.raise_for_status()
-
-            # Parse Arrow format
-            # Try file format first (most common), then stream format
-            try:
-                file_reader = pa.ipc.open_file(response.content)
-                table = file_reader.read_all()
-            except Exception:
-                # Fallback to stream format
-                stream_reader = pa.ipc.open_stream(response.content)
-                table = stream_reader.read_all()
-
-            # Convert to pandas
-            df = table.to_pandas()
-            return df
-
+            return self._download_dataframe_arrow(url)
         except Exception as e:
             import warnings
 
             warnings.warn(
                 f"Failed to fetch dataframe {block_id} from thread {thread_id}. "
-                f"URL: {url if 'url' in locals() else 'not constructed'}. "
+                f"URL: {url}. "
                 f"Error: {type(e).__name__}: {e}",
                 RuntimeWarning,
                 stacklevel=2,

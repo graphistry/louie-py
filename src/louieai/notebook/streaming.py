@@ -482,7 +482,6 @@ def stream_response(client, thread_id: str, prompt: str, **kwargs) -> dict[str, 
     session_trace_id = kwargs.get("session_trace_id")
     options = kwargs.get("options")
 
-    headers = client._get_headers(session_trace_id=session_trace_id)
     params = {
         "query": prompt,
         "agent": agent,
@@ -511,45 +510,57 @@ def stream_response(client, thread_id: str, prompt: str, **kwargs) -> dict[str, 
     lines_received = 0
     response_chunks: list[str] = []
 
-    try:
-        with (
-            httpx.Client(
-                timeout=httpx.Timeout(overall_timeout, read=read_timeout)
-            ) as stream_client,
-            stream_client.stream(
-                "POST",
-                f"{client.server_url}/api/chat/",
-                headers=headers,
-                json=params,
-            ) as response,
-        ):
-            raise_for_status(response)
-            for line in response.iter_lines():
-                if not line:
-                    continue
-                lines_received += 1
-                response_chunks.append(f"{line}\n")
-                for data in LouieClient._decode_json_objects(line):
-                    display_handler.update(data)
+    for attempt in range(2):
+        headers = client._get_headers(session_trace_id=session_trace_id)
+        try:
+            with (
+                httpx.Client(
+                    timeout=httpx.Timeout(overall_timeout, read=read_timeout)
+                ) as stream_client,
+                stream_client.stream(
+                    "POST",
+                    f"{client.server_url}/api/chat/",
+                    headers=headers,
+                    json=params,
+                ) as response,
+            ):
+                raise_for_status(response)
+                for line in response.iter_lines():
+                    if not line:
+                        continue
+                    lines_received += 1
+                    response_chunks.append(f"{line}\n")
+                    for data in LouieClient._decode_json_objects(line):
+                        display_handler.update(data)
+            break
 
-    except httpx.ReadTimeout:
-        import warnings
+        except httpx.ReadTimeout:
+            import warnings
 
-        timeout_msg = (
-            f"Streaming timed out after {lines_received} lines "
-            f"(read_timeout={read_timeout:.0f}s). "
-            f"Increase streaming_timeout when creating LouieClient."
-        )
-        warnings.warn(timeout_msg, RuntimeWarning, stacklevel=2)
-    except Exception as exc:
-        error_elem = {
-            "id": "error",
-            "type": "ExceptionElement",
-            "message": str(exc),
-        }
-        display_handler.elements_by_id["error"] = error_elem
-        display_handler.finalize()
-        raise
+            timeout_msg = (
+                f"Streaming timed out after {lines_received} lines "
+                f"(read_timeout={read_timeout:.0f}s). "
+                f"Increase streaming_timeout when creating LouieClient."
+            )
+            warnings.warn(timeout_msg, RuntimeWarning, stacklevel=2)
+            break
+        except Exception as exc:
+            auth_manager = getattr(client, "auth_manager", None)
+            if (
+                attempt == 0
+                and isinstance(exc, httpx.HTTPStatusError)
+                and auth_manager is not None
+                and auth_manager.handle_auth_error(exc)
+            ):
+                continue
+            error_elem = {
+                "id": "error",
+                "type": "ExceptionElement",
+                "message": str(exc),
+            }
+            display_handler.elements_by_id["error"] = error_elem
+            display_handler.finalize()
+            raise
 
     objects = LouieClient._decode_json_objects("".join(response_chunks))
     result = LouieClient._parse_stream_objects(objects)
