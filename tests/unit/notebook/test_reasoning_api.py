@@ -133,6 +133,14 @@ def test_cursor_reports_terminal_and_lowercase_element_errors() -> None:
     assert cursor.terminal_error == "<script>retry after re-auth</script>"
 
     rendered_response = _render_response_html(failed)
+    assert (
+        "<div style='font-size: 0.9em; margin-bottom: 8px;'><b>Status:</b>"
+        in rendered_response
+    )
+    assert (
+        "<div style='color: #d73a49; margin-bottom: 8px;'><b>Error:</b>"
+        in rendered_response
+    )
     rendered_cursor = cursor._repr_html_()
     for rendered in (rendered_response, rendered_cursor):
         assert "<script>retry after re-auth</script>" not in rendered

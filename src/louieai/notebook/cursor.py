@@ -37,14 +37,14 @@ def _render_response_html(response, client=None) -> str:
         status = getattr(response, "status", None)
         if isinstance(status, str) and status != "unknown":
             html_parts.append(
-                "<div style=.font-size: 0.9em; margin-bottom: 8px;.>"
+                "<div style='font-size: 0.9em; margin-bottom: 8px;'>"
                 f"<b>Status:</b> {html.escape(status)}</div>"
             )
 
         terminal_error = getattr(response, "terminal_error", None)
         if isinstance(terminal_error, str) and terminal_error:
             html_parts.append(
-                "<div style=.color: #d73a49; margin-bottom: 8px;.>"
+                "<div style='color: #d73a49; margin-bottom: 8px;'>"
                 f"<b>Error:</b> {html.escape(terminal_error)}</div>"
             )
 
