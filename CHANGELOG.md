@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For bytes passed to `lui()`, malformed RIFF bytes with `WEBP` in the first 20 bytes
   but not at offset 8 now raise `ValueError` instead of being sent as an image upload.
   Valid PNG, JPEG, GIF, BMP, and WebP bytes are unaffected (#63).
+- Word, Excel, and PowerPoint files saved by Microsoft Office are no longer uploaded
+  as `archive.zip` when passed as bytes or as an unnamed stream. Uploads by path no
+  longer have `.docx`, `.xlsx`, or `.pptx` replaced with `.zip` on systems without a
+  MIME type table.
 
 ### Internal
 - `lui()` now detects binary bytes with the same signature check as

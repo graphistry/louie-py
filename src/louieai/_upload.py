@@ -9,6 +9,7 @@ import mimetypes
 import os
 import sys
 import time
+import zipfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO
@@ -29,6 +30,26 @@ from ._table_ai import (
 from .auth import auto_retry_auth
 
 logger = logging.getLogger(__name__)
+
+
+def _office_folder(data: bytes) -> str | None:
+    """Return the folder that marks ZIP bytes as an Office file, or None.
+
+    The folder is ``word/``, ``xl/`` or ``ppt/``. It is looked up in the ZIP
+    index because Office writes other, often long, entries first.
+    """
+    folders = ("word/", "xl/", "ppt/")
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            names = archive.namelist()
+    except Exception:
+        # No readable index (e.g. truncated bytes): check the leading bytes
+        header = data[:1000]
+        return next((f for f in folders if f.encode() in header), None)
+    # Every Office file has [Content_Types].xml; xl/workbook.bin means .xlsb
+    if "[Content_Types].xml" not in names or "xl/workbook.bin" in names:
+        return None
+    return next((f for f in folders if any(n.startswith(f) for n in names)), None)
 
 
 class UploadClient:
@@ -694,21 +715,21 @@ class UploadClient:
         if data.startswith(b"%PDF"):
             return "document", "pdf", "application/pdf"
         if data.startswith(b"PK\x03\x04"):
-            header = data[:1000]
-            if b"word/" in header:
+            folder = _office_folder(data)
+            if folder == "word/":
                 return (
                     "document",
                     "docx",
                     "application/vnd.openxmlformats-officedocument."
                     "wordprocessingml.document",
                 )
-            if b"xl/" in header:
+            if folder == "xl/":
                 return (
                     "spreadsheet",
                     "xlsx",
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 )
-            if b"ppt/" in header:
+            if folder == "ppt/":
                 return (
                     "presentation",
                     "pptx",
