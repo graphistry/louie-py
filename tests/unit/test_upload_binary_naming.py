@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import zipfile
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -96,3 +97,67 @@ def test_path_with_bin_extension_sniffs_and_keeps_stem(tmp_path: Path) -> None:
     assert data == PDF_BYTES
     assert name == "invoice.pdf"
     assert mime == "application/pdf"
+
+
+def _zip_bytes(*names: str) -> bytes:
+    """Build a real ZIP whose first entry is over 1000 bytes, as Office writes it."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as archive:
+        for name in names:
+            archive.writestr(name, b" " * 2000)
+    return buf.getvalue()
+
+
+OFFICE_FILES = [
+    pytest.param("word/document.xml", "document.docx", DOCX_MIME, id="docx"),
+    pytest.param("xl/workbook.xml", "spreadsheet.xlsx", XLSX_MIME, id="xlsx"),
+    pytest.param("ppt/presentation.xml", "presentation.pptx", PPTX_MIME, id="pptx"),
+]
+
+
+@pytest.mark.parametrize(("part", "expected_name", "expected_mime"), OFFICE_FILES)
+def test_office_bytes_are_named_from_the_zip_index(
+    part: str, expected_name: str, expected_mime: str
+) -> None:
+    uc = _upload_client()
+    payload = _zip_bytes("[Content_Types].xml", "_rels/.rels", part)
+    expected = (payload, expected_name, expected_mime)
+
+    assert uc._serialize_binary(payload) == expected
+    assert uc._serialize_binary(io.BytesIO(payload)) == expected
+
+
+@pytest.mark.parametrize(("part", "expected_name", "expected_mime"), OFFICE_FILES)
+def test_office_path_keeps_its_name_without_a_system_mime_table(
+    part: str,
+    expected_name: str,
+    expected_mime: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("louieai._upload.mimetypes.guess_type", lambda _: (None, None))
+    path = tmp_path / expected_name
+    path.write_bytes(_zip_bytes("[Content_Types].xml", "_rels/.rels", part))
+
+    _, name, mime = _upload_client()._serialize_binary(str(path))
+
+    assert (name, mime) == (expected_name, expected_mime)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param(_zip_bytes("word/list.txt"), id="plain-zip-with-word-folder"),
+        pytest.param(_zip_bytes("password/list.txt"), id="folder-ending-in-word"),
+        pytest.param(
+            _zip_bytes("[Content_Types].xml", "xl/workbook.bin"), id="xlsb-workbook"
+        ),
+        pytest.param(
+            _zip_bytes("[Content_Types].xml", "word/document.xml")[:-30],
+            id="truncated-docx",
+        ),
+    ],
+)
+def test_other_zip_bytes_stay_archives(payload: bytes) -> None:
+    _, name, mime = _upload_client()._serialize_binary(payload)
+    assert (name, mime) == ("archive.zip", "application/zip")
